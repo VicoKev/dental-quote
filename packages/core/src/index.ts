@@ -11,3 +11,4 @@ export * from "./numerotation";
 export * from "./actions";
 export * from "./devis";
 export * from "./modeles";
+export * from "./ia";
