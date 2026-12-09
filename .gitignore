@@ -1,0 +1,29 @@
+# Dépendances et builds
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+*.tsbuildinfo
+
+# Environnement
+.env
+.env.*
+!.env.example
+
+# Vercel
+.vercel/
+
+# Éditeurs / OS
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log
+
+# Playwright
+test-results/
+playwright-report/
+
+# Base locale de développement (PGlite)
+.donnees/

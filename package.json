@@ -1,0 +1,22 @@
+{
+  "name": "dental-quote",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @dental-quote/web dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "oxlint",
+    "e2e": "pnpm --filter @dental-quote/web e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "oxlint": "^1.96.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
