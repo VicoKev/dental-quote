@@ -24,15 +24,16 @@ async function generer(template: Template, cabinet: Cabinet): Promise<string> {
 }
 
 /**
- * Image (data URL) de la première page d'un devis d'exemple rendu avec ce modèle.
+ * Image (data URL) de la première page d'un devis d'exemple rendu avec ce modèle
+ * (undefined sans modèle).
  * Garde l'image précédente pendant le recalcul pour éviter le clignotement.
  */
-export function useMiniature(template: Template, cabinet: Cabinet): string | undefined {
-  const k = cle(template, cabinet);
+export function useMiniature(template: Template | undefined, cabinet: Cabinet): string | undefined {
+  const k = template ? cle(template, cabinet) : "";
   const [derniere, setDerniere] = useState<string>();
 
   useEffect(() => {
-    if (cache.has(k)) return;
+    if (!template || cache.has(k)) return;
     let actif = true;
     const minuterie = setTimeout(() => {
       file = file
@@ -50,5 +51,6 @@ export function useMiniature(template: Template, cabinet: Cabinet): string | und
     };
   }, [k, template, cabinet]);
 
+  if (!template) return undefined;
   return cache.get(k) ?? derniere;
 }

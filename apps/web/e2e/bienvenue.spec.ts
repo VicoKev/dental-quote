@@ -77,3 +77,28 @@ test("les réglages Données ne montrent que ce qui sert au cabinet", async ({ p
   await expect(page.getByText("Présentation de l'application")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Assistant IA" })).toHaveCount(0);
 });
+
+test("mobile : aperçu du devis avant les boutons, action principale toujours à portée", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Disposition propre au mobile");
+  await page.goto("/");
+  const configurer = page.getByRole("button", { name: "Configurer mon cabinet" });
+  const apercu = page.getByRole("img", { name: "Exemple de devis produit par l'application" });
+  await expect(apercu).toBeVisible({ timeout: 20_000 });
+  // Les boutons tiennent dans le premier écran, sous l'aperçu.
+  await expect(configurer).toBeInViewport();
+  expect((await apercu.boundingBox())!.y).toBeLessThan((await configurer.boundingBox())!.y);
+  await page.screenshot({ path: "test-results/bienvenue-haut-mobile.png" });
+
+  // Tant que les boutons du haut sont visibles, la barre du bas reste masquée et hors de l'arbre d'accessibilité.
+  await expect(configurer).toHaveCount(1);
+  // En défilant, la barre du bas prend le relais.
+  await page.getByRole("heading", { name: "Pensé pour le cabinet" }).scrollIntoViewIfNeeded();
+  const barre = configurer.last();
+  await expect(configurer).toHaveCount(2);
+  await expect(configurer.first()).not.toBeInViewport();
+  await expect(barre).toBeInViewport({ ratio: 1 });
+  await page.waitForTimeout(300); // fin de la glissade, pour la capture
+  await page.screenshot({ path: "test-results/bienvenue-bas-mobile.png" });
+  await barre.click();
+  await expect(page.getByText("Étape 1 sur 3")).toBeVisible();
+});
