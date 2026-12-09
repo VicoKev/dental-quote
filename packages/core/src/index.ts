@@ -7,3 +7,4 @@ export * from "./calculs";
 export * from "./lettres";
 export * from "./format";
 export * from "./numerotation";
+export * from "./modeles";
