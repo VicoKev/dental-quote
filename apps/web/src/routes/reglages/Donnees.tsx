@@ -1,11 +1,13 @@
-import { Link } from "@tanstack/react-router";
-import { Download, KeyRound, Sparkles, Upload } from "lucide-react";
+import { Download, KeyRound, Upload } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { db, ecrireCodeAssistant, exporterSauvegarde, importerSauvegarde, lireCodeAssistant, lireDerniereSauvegarde } from "@/db";
-import { ErreurAssistant, lireEtatService } from "@/features/assistant/client";
+import { ErreurAssistant, verifierCodeAssistant } from "@/features/assistant/client";
+import { useDisponibiliteIA } from "@/features/assistant/service";
+import { lireSession } from "@/features/sync/session";
+import { useEnLigne } from "@/lib/useEnLigne";
 import { dateRelative } from "@/lib/dates";
 import { maintenant } from "@/lib/ids";
 import { lireSauvegarde } from "@/lib/sauvegarde";
@@ -23,24 +25,23 @@ function telechargerJson(nom: string, contenu: unknown) {
 }
 
 export function ReglagesDonnees() {
+  const connecte = useLiveQuery(async () => !!(await lireSession()), []);
   return (
-    <CadreReglages description="Vos devis sont enregistrés sur cet appareil. Sauvegardez-les régulièrement.">
-      <SectionSauvegarde />
+    <CadreReglages
+      description={
+        connecte
+          ? "Vos devis sont sur cet appareil et synchronisés avec le compte du cabinet."
+          : "Vos devis sont enregistrés sur cet appareil. Sauvegardez-les régulièrement."
+      }
+    >
+      <SectionSauvegarde connecte={!!connecte} />
       <SectionConservation />
       <SectionAssistant />
-      <SectionReglages titre="Présentation de l'application" description="Revoir ce que fait l'application et la configuration de départ.">
-        <Link
-          to="/bienvenue"
-          className="inline-flex h-10 w-fit items-center gap-2 rounded-md border border-input bg-card px-4 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          <Sparkles className="size-4" /> Voir la présentation
-        </Link>
-      </SectionReglages>
     </CadreReglages>
   );
 }
 
-function SectionSauvegarde() {
+function SectionSauvegarde({ connecte }: { connecte: boolean }) {
   const [message, setMessage] = useState<{ type: "ok" | "erreur"; texte: string } | null>(null);
   const derniere = useLiveQuery(() => lireDerniereSauvegarde(), []);
 
@@ -61,7 +62,11 @@ function SectionSauvegarde() {
   return (
     <SectionReglages
       titre="Sauvegarde"
-      description="Un fichier qui contient vos devis, modèles et réglages. Pour changer d'appareil ou ne rien perdre en cas de panne."
+      description={
+        connecte
+          ? "Un fichier qui contient vos devis, modèles et réglages : une copie de sécurité, indépendante du compte."
+          : "Un fichier qui contient vos devis, modèles et réglages. Pour changer d'appareil ou ne rien perdre en cas de panne."
+      }
     >
       <p className="text-sm">
         Dernière sauvegarde :{" "}
@@ -125,30 +130,27 @@ function SectionConservation() {
   );
 }
 
+/** Utile seulement si le serveur protège l'assistant par un code (ou si un code est déjà enregistré). */
 function SectionAssistant() {
+  const disponibilite = useDisponibiliteIA(useEnLigne());
   const enregistre = useLiveQuery(() => lireCodeAssistant(), []);
   const [code, setCode] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: "ok" | "erreur"; texte: string } | null>(null);
   const valeur = code ?? enregistre ?? "";
+  const codeRequis = disponibilite.statut === "pret" && disponibilite.codeRequis;
+  if (enregistre === undefined || (!codeRequis && !enregistre)) return null;
 
   async function verifier(e: React.FormEvent) {
     e.preventDefault();
     await ecrireCodeAssistant(valeur);
     setCode(null);
+    if (!valeur.trim()) return setMessage({ type: "ok", texte: "Code retiré de cet appareil." });
     try {
-      const etat = await lireEtatService();
-      if (!etat.disponible) return setMessage({ type: "erreur", texte: "Code enregistré, mais l'assistant n'est pas configuré sur le serveur." });
-      // Vérifie le code par une requête minimale (refusée sans dépense si le code est faux).
-      const reponse = await fetch("/api/ia/commande", {
-        method: "POST",
-        headers: { "content-type": "application/json", ...(valeur.trim() ? { "x-code-acces": valeur.trim() } : {}) },
-        body: "{}",
-      });
-      if (reponse.status === 401) return setMessage({ type: "erreur", texte: "Code incorrect." });
-      setMessage({
-        type: "ok",
-        texte: etat.simulation ? "Code enregistré. L'assistant fonctionne en mode démo (pas de clé d'IA sur le serveur)." : "Code enregistré : l'assistant est prêt.",
-      });
+      setMessage(
+        (await verifierCodeAssistant(valeur))
+          ? { type: "ok", texte: "Code enregistré : l'assistant est prêt." }
+          : { type: "erreur", texte: "Code incorrect." },
+      );
     } catch (err) {
       setMessage({ type: "erreur", texte: err instanceof ErreurAssistant ? err.message : "Vérification impossible pour le moment." });
     }
@@ -157,7 +159,7 @@ function SectionAssistant() {
   return (
     <SectionReglages
       titre="Assistant IA"
-      description="Si l'assistant est protégé par un code (fourni par la personne qui a installé l'application), saisissez-le ici. Il reste sur cet appareil."
+      description="L'assistant de ce cabinet est protégé par un code. Il reste enregistré sur cet appareil ; videz le champ pour le retirer."
     >
       <form onSubmit={verifier} className="flex max-w-md flex-wrap items-end gap-2">
         <div className="min-w-48 flex-1 space-y-1.5">

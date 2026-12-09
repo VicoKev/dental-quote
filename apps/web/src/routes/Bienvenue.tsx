@@ -40,7 +40,7 @@ const ATOUTS = [
   { icone: WifiOff, titre: "Sans Internet", texte: "Tout fonctionne hors connexion, au cabinet comme en déplacement." },
   { icone: LayoutTemplate, titre: "Modèles professionnels", texte: "Quatre mises en page, à vos couleurs et avec votre logo." },
   { icone: FileText, titre: "Conforme aux usages", texte: "Numérotation, validité, « Arrêté le présent devis à la somme de… »." },
-  { icone: ShieldCheck, titre: "Vos données chez vous", texte: "Les devis restent sur cet appareil. Aucun compte à créer." },
+  { icone: ShieldCheck, titre: "Vos données chez vous", texte: "Les devis restent sur l'appareil. Un compte, facultatif, les partage entre les appareils du cabinet." },
 ];
 
 function Miniature({ template, cabinet, className }: { template: Template; cabinet: Cabinet; className?: string }) {

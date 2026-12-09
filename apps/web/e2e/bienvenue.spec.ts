@@ -32,12 +32,12 @@ test("premier lancement : présentation puis configuration guidée", async ({ pa
   await expect(page.getByRole("heading", { name: "Cabinet Le Sourire" })).toBeVisible();
   await expect(page.getByText("Complétez votre cabinet")).toHaveCount(0);
 
-  // La présentation ne revient pas, mais reste accessible depuis les réglages.
+  // La présentation ne revient plus : l'application s'ouvre directement sur les devis.
   await page.reload();
   await expect(page).toHaveURL(/\/$/);
-  await page.goto("/reglages/donnees");
-  await page.getByRole("link", { name: "Voir la présentation" }).click();
-  await expect(page).toHaveURL(/\/bienvenue$/);
+  await page.goto("/bienvenue");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("button", { name: "Nouveau devis" })).toBeVisible();
 });
 
 test("« Essayer tout de suite » laisse un rappel pour compléter le cabinet", async ({ page }) => {
@@ -52,18 +52,28 @@ test("« Essayer tout de suite » laisse un rappel pour compléter le cabinet", 
 });
 
 test("la présentation montre un cabinet fictif, jamais le logo ni le nom de l'utilisateur", async ({ page }) => {
-  await ouvrirAppli(page);
-  await page.goto("/reglages");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Configurer mon cabinet" }).click();
   await page.getByLabel("Nom du cabinet").fill("Cabinet Réel Privé");
   // Logo de l'utilisateur : un carré rouge (PNG 1×1 agrandi par le PDF).
   const pngRouge = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==", "base64");
   await page.locator('input[type="file"][accept*="image"]').setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: pngRouge });
   await expect(page.getByText("Enregistré")).toBeVisible();
 
-  await page.goto("/reglages/donnees");
-  await page.getByRole("link", { name: "Voir la présentation" }).click();
+  // Retour à la présentation pendant la configuration : l'exemple reste fictif.
+  await page.getByRole("button", { name: "Étape précédente" }).click();
   const image = page.getByRole("img", { name: "Exemple de devis produit par l'application" });
   await expect(image).toBeVisible({ timeout: 20_000 });
   await image.screenshot({ path: "test-results/presentation-miniature.png" });
   await expect(page.getByText("Cabinet Réel Privé")).toHaveCount(0);
+});
+
+test("les réglages Données ne montrent que ce qui sert au cabinet", async ({ page }) => {
+  await ouvrirAppli(page);
+  await page.goto("/reglages/donnees");
+  await expect(page.getByRole("heading", { name: "Sauvegarde" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Conservation" })).toBeVisible();
+  // Ni lien vers la présentation, ni code d'assistant quand le serveur n'en demande pas.
+  await expect(page.getByText("Présentation de l'application")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Assistant IA" })).toHaveCount(0);
 });

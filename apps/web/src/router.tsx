@@ -29,7 +29,15 @@ const accueil = createRoute({
   },
   component: Accueil,
 });
-const bienvenue = createRoute({ getParentRoute: () => racine, path: "/bienvenue", component: Bienvenue });
+const bienvenue = createRoute({
+  getParentRoute: () => racine,
+  path: "/bienvenue",
+  // Réservée au premier lancement (ou à un appareil réinitialisé) : ensuite, on va droit aux devis.
+  beforeLoad: async () => {
+    if (await accueilTermine()) throw redirect({ to: "/", replace: true });
+  },
+  component: Bienvenue,
+});
 const reglages = createRoute({ getParentRoute: () => racine, path: "/reglages", component: ReglagesCabinet });
 const reglagesModeles = createRoute({ getParentRoute: () => racine, path: "/reglages/modeles", component: ReglagesModeles });
 const reglagesDonnees = createRoute({ getParentRoute: () => racine, path: "/reglages/donnees", component: ReglagesDonnees });
