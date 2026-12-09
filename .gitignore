@@ -27,3 +27,4 @@ playwright-report/
 
 # Base locale de développement (PGlite)
 .donnees/
+.neon
