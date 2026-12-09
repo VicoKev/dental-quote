@@ -1,6 +1,6 @@
 import { ReponseBruteIA } from "@dental-quote/core";
 import { CONSIGNE_SYSTEME, messageUtilisateur } from "../consigne";
-import { ErreurFournisseur, erreurHttp, lireJsonModele } from "../erreurs";
+import { ErreurFournisseur, erreurHttp, fetchAvecReprises, lireJsonModele } from "../erreurs";
 import type { Fetch, FournisseurIA } from "./types";
 
 const URL_API = "https://api.groq.com/openai/v1";
@@ -19,13 +19,8 @@ export function creerGroq({
   modeleTranscription: string;
   fetch?: Fetch;
 }): FournisseurIA {
-  const appeler = async (chemin: string, init: RequestInit) => {
-    try {
-      return await fetch(`${URL_API}${chemin}`, { ...init, headers: { ...init.headers, authorization: `Bearer ${cle}` } });
-    } catch {
-      throw new ErreurFournisseur("indisponible", "groq : service injoignable", "groq");
-    }
-  };
+  const appeler = (chemin: string, init: RequestInit) =>
+    fetchAvecReprises(fetch, `${URL_API}${chemin}`, { ...init, headers: { ...init.headers, authorization: `Bearer ${cle}` } }, "groq");
 
   return {
     nom: "groq",

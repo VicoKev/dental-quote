@@ -1,4 +1,4 @@
-import { creerGemini } from "./fournisseurs/gemini";
+import { creerGemini, lireModelesGemini } from "./fournisseurs/gemini";
 import { creerGroq } from "./fournisseurs/groq";
 import { fournisseurSimulation } from "./fournisseurs/simulation";
 import type { FournisseurIA } from "./fournisseurs/types";
@@ -24,7 +24,7 @@ export function configDepuisEnv(env: Env): ConfigIA {
   const disponibles: Record<string, FournisseurIA | undefined> = {};
 
   if (env.GEMINI_API_KEY) {
-    disponibles.gemini = creerGemini({ cle: env.GEMINI_API_KEY, modele: env.GEMINI_MODELE || "gemini-flash-latest" });
+    disponibles.gemini = creerGemini({ cle: env.GEMINI_API_KEY, modeles: lireModelesGemini(env.GEMINI_MODELE) });
   }
   if (env.GROQ_API_KEY) {
     if (env.GROQ_MODELE) {
