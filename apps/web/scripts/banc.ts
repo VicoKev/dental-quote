@@ -74,11 +74,16 @@ async function listerModeles() {
 }
 
 function verifier(actions: unknown[], attendu: Attendu): string[] {
-  const liste = actions as { type?: string; prixUnitaire?: number; dents?: number[]; modifications?: { prixUnitaire?: number; dents?: number[] } }[];
+  const liste = actions as { type?: string; prixUnitaire?: number; quantite?: number; dents?: number[]; modifications?: { prixUnitaire?: number; dents?: number[] } }[];
   const ecarts: string[] = [];
   const types = liste.map((a) => a.type ?? "?");
   if (types.toSorted().join() !== attendu.types.toSorted().join()) ecarts.push(`types ${types.join("+") || "aucun"}`);
-  const prix = new Set(liste.flatMap((a) => [a.prixUnitaire, a.modifications?.prixUnitaire]).filter((p) => p !== undefined));
+  // Un prix « le tout » peut être exprimé en quantité × prix unitaire : on accepte les deux formes.
+  const prix = new Set(
+    liste
+      .flatMap((a) => [a.prixUnitaire, a.modifications?.prixUnitaire, a.prixUnitaire !== undefined ? a.prixUnitaire * (a.quantite ?? 1) : undefined])
+      .filter((p) => p !== undefined),
+  );
   for (const p of attendu.prix ?? []) if (!prix.has(p)) ecarts.push(`prix ${p} absent`);
   const dents = new Set(liste.flatMap((a) => [...(a.dents ?? []), ...(a.modifications?.dents ?? [])]));
   for (const d of attendu.dents ?? []) if (!dents.has(d)) ecarts.push(`dent ${d} absente`);
@@ -92,12 +97,12 @@ async function main() {
   const args = process.argv.slice(2);
   if (args.includes("--modeles")) return listerModeles();
 
-  const { creerGemini } = await charger<typeof import("../server/fournisseurs/gemini")>("../server/fournisseurs/gemini.ts");
+  const { creerGemini, lireModelesGemini } = await charger<typeof import("../server/fournisseurs/gemini")>("../server/fournisseurs/gemini.ts");
   const { creerGroq } = await charger<typeof import("../server/fournisseurs/groq")>("../server/fournisseurs/groq.ts");
   const { fournisseurSimulation } = await charger<typeof import("../server/fournisseurs/simulation")>("../server/fournisseurs/simulation.ts");
 
   const tous = [
-    env.GEMINI_API_KEY && creerGemini({ cle: env.GEMINI_API_KEY, modele: env.GEMINI_MODELE || "gemini-flash-latest" }),
+    env.GEMINI_API_KEY && creerGemini({ cle: env.GEMINI_API_KEY, modeles: lireModelesGemini(env.GEMINI_MODELE) }),
     env.GROQ_API_KEY && env.GROQ_MODELE && creerGroq({
       cle: env.GROQ_API_KEY,
       modele: env.GROQ_MODELE,
@@ -127,7 +132,7 @@ async function main() {
       } catch (e) {
         console.log(`! ${cas.phrase}\n      → ${e instanceof Error ? e.message : String(e)}`);
       }
-      if (f.nom !== "simulation") await pause(4500);
+      if (f.nom !== "simulation") await pause(7000);
     }
     const n = Math.min(nombre, CAS.length);
     console.log(`→ ${reussis}/${n} conformes, ${Math.round(duree / n)} ms en moyenne`);
