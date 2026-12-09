@@ -3,3 +3,7 @@ packages:
   - "packages/*"
 minimumReleaseAgeExclude:
   - hono@5.0.0
+# Paquets autorisés à exécuter un script d'installation (pnpm les bloque sinon).
+# esbuild y vérifie son binaire natif ; il sert à assembler la fonction Vercel.
+allowBuilds:
+  esbuild: true
