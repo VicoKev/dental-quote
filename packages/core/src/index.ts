@@ -3,3 +3,7 @@ export * from "./schemas/devis";
 export * from "./schemas/cabinet";
 export * from "./schemas/template";
 export * from "./dents";
+export * from "./calculs";
+export * from "./lettres";
+export * from "./format";
+export * from "./numerotation";
