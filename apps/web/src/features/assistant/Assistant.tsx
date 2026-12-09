@@ -1,15 +1,15 @@
 import { type Cabinet, type Devis, etatPourIA } from "@dental-quote/core";
 import { useLiveQuery } from "dexie-react-hooks";
-import { AlertTriangle, Check, CornerDownLeft, Keyboard, Loader2, Mic, Sparkles, Square, Undo2, WifiOff, X } from "lucide-react";
+import { AlertTriangle, Check, CornerDownLeft, Keyboard, KeyRound, Loader2, Mic, Sparkles, Square, Undo2, WifiOff, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { notifier } from "@/components/notifications";
-import { lireCodeAssistant, listerTemplates } from "@/db";
+import { ecrireCodeAssistant, lireCodeAssistant, listerTemplates } from "@/db";
 import { useEditeur } from "@/features/editor/store";
 import { useEnLigne } from "@/lib/useEnLigne";
 import { cn } from "@/lib/utils";
-import { ErreurAssistant, interrogerAssistant } from "./client";
+import { ErreurAssistant, interrogerAssistant, verifierCodeAssistant } from "./client";
 import { useDisponibiliteIA } from "./service";
 import { preparerReponse, recapituler } from "./traitement";
 import { DUREE_MAX_S, micDisponible, useEnregistreur } from "./useEnregistreur";
@@ -28,7 +28,11 @@ type Phase =
   | { nom: "repos" }
   | { nom: "envoi"; controleur: AbortController }
   | { nom: "resultat"; resultat: Resultat }
-  | { nom: "erreur"; message: string };
+  | { nom: "erreur"; message: string }
+  /** Code d'accès refusé : on le demande sur place, puis la demande est renvoyée. */
+  | { nom: "code"; enAttente: Entree };
+
+type Entree = { texte?: string; audio?: Blob };
 
 const EXEMPLE = "« Extraction de la 36 à 25 000 francs »";
 
@@ -57,8 +61,9 @@ export function Assistant({ devis, cabinet }: { devis: Devis; cabinet: Cabinet }
   });
 
   const questionEnCours = phase.nom === "resultat" ? phase.resultat.question : undefined;
+  const codeEnregistre = useLiveQuery(() => lireCodeAssistant(), []);
 
-  async function envoyer(entree: { texte?: string; audio?: Blob }) {
+  async function envoyer(entree: Entree) {
     const { devis: d, cabinet: c, templates: t } = contexte.current;
     const { etat, correspondances } = etatPourIA(d, c, t);
     const controleur = new AbortController();
@@ -89,6 +94,7 @@ export function Assistant({ devis, cabinet }: { devis: Devis; cabinet: Cabinet }
       setTexte("");
     } catch (e) {
       if (e instanceof ErreurAssistant && e.code === "annule") return setPhase({ nom: "repos" });
+      if (e instanceof ErreurAssistant && e.code === "code") return setPhase({ nom: "code", enAttente: entree });
       setPhase({ nom: "erreur", message: e instanceof ErreurAssistant ? e.message : "Erreur inattendue de l'assistant." });
     }
   }
@@ -98,12 +104,14 @@ export function Assistant({ devis, cabinet }: { devis: Devis; cabinet: Cabinet }
     (message) => setPhase({ nom: "erreur", message }),
   );
 
-  if (disponibilite.statut === "chargement" || disponibilite.statut === "absent") return null;
+  if (disponibilite.statut === "chargement" || disponibilite.statut === "absent" || codeEnregistre === undefined) return null;
 
   const horsLigne = !enLigne || disponibilite.statut === "inconnu";
   const enregistrement = micro.etat === "enregistrement";
   const occupe = phase.nom === "envoi" || micro.etat !== "inactif";
   const simulation = disponibilite.statut === "pret" && disponibilite.simulation;
+  // Assistant protégé et aucun code sur cet appareil : on le demande avant la première dictée.
+  const demandeCode = phase.nom === "code" || (disponibilite.statut === "pret" && disponibilite.codeRequis && !codeEnregistre);
   const peutAnnuler = phase.nom === "resultat" && !!phase.resultat.apres && phase.resultat.apres === devisCourant;
 
   function annulerModifications() {
@@ -134,7 +142,7 @@ export function Assistant({ devis, cabinet }: { devis: Devis; cabinet: Cabinet }
             </span>
           ) : null}
         </div>
-        {!enregistrement && phase.nom !== "envoi" ? (
+        {!enregistrement && phase.nom !== "envoi" && !demandeCode ? (
           <div className="flex gap-2">
             <Button
               variant={ecrire ? "secondary" : "ghost"}
@@ -165,7 +173,18 @@ export function Assistant({ devis, cabinet }: { devis: Devis; cabinet: Cabinet }
           </p>
         ) : null}
 
-        {!horsLigne && phase.nom === "repos" && !enregistrement ? (
+        {!horsLigne && demandeCode ? (
+          <FormulaireCode
+            refuse={phase.nom === "code"}
+            onValide={() => {
+              if (phase.nom === "code") void envoyer(phase.enAttente);
+              else setPhase({ nom: "repos" });
+            }}
+            onAbandon={phase.nom === "code" ? () => setPhase({ nom: "repos" }) : undefined}
+          />
+        ) : null}
+
+        {!horsLigne && phase.nom === "repos" && !enregistrement && !demandeCode ? (
           <p className="mt-1 text-muted-foreground">
             Dictez les actes et leurs prix, par exemple {EXEMPLE}. Le devis se remplit tout seul.
           </p>
@@ -250,6 +269,62 @@ export function Assistant({ devis, cabinet }: { devis: Devis; cabinet: Cabinet }
         </form>
       ) : null}
     </section>
+  );
+}
+
+function FormulaireCode({ refuse, onValide, onAbandon }: { refuse: boolean; onValide: () => void; onAbandon?: () => void }) {
+  const [code, setCode] = useState("");
+  const [etat, setEtat] = useState<"saisie" | "verification" | "incorrect" | "erreur">("saisie");
+
+  async function valider(e: React.FormEvent) {
+    e.preventDefault();
+    if (!code.trim()) return;
+    setEtat("verification");
+    try {
+      if (!(await verifierCodeAssistant(code))) return setEtat("incorrect");
+    } catch {
+      return setEtat("erreur");
+    }
+    await ecrireCodeAssistant(code);
+    onValide();
+  }
+
+  const message = {
+    saisie: refuse ? "Le code enregistré n'est plus valable. Saisissez le nouveau code d'accès." : "L'assistant de ce cabinet est protégé. Saisissez le code d'accès qui vous a été remis : il restera sur cet appareil.",
+    verification: "Vérification du code…",
+    incorrect: "Code incorrect. Vérifiez-le auprès de la personne qui vous l'a remis.",
+    erreur: "Vérification impossible pour le moment. Réessayez dans un instant.",
+  }[etat];
+
+  return (
+    <form onSubmit={valider} className="mt-2 space-y-2">
+      <p id="aide-code-assistant" className={etat === "incorrect" || etat === "erreur" ? "text-destructive" : "text-muted-foreground"}>
+        {message}
+      </p>
+      <div className="flex gap-2">
+        <Input
+          type="password"
+          autoComplete="off"
+          aria-label="Code d'accès à l'assistant"
+          aria-describedby="aide-code-assistant"
+          aria-invalid={etat === "incorrect"}
+          value={code}
+          onChange={(e) => {
+            setCode(e.target.value);
+            if (etat !== "verification") setEtat("saisie");
+          }}
+          className="max-w-56"
+        />
+        <Button type="submit" variant="outline" disabled={!code.trim() || etat === "verification"}>
+          {etat === "verification" ? <Loader2 className="animate-spin" /> : <KeyRound />} Valider
+        </Button>
+        {onAbandon ? (
+          <Button type="button" variant="ghost" onClick={onAbandon}>
+            Annuler
+          </Button>
+        ) : null}
+      </div>
+    </form>
   );
 }
 

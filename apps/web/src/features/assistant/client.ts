@@ -93,3 +93,17 @@ export async function lireEtatService(signal?: AbortSignal): Promise<EtatService
   if (!reponse.ok) throw await lireErreur(reponse);
   return (await reponse.json()) as EtatServiceIA;
 }
+
+/**
+ * Vérifie un code d'accès sans consommer de quota : le serveur contrôle le code
+ * avant de lire la demande, une requête vide suffit (401 = code refusé).
+ */
+export async function verifierCodeAssistant(code: string): Promise<boolean> {
+  const propre = code.trim();
+  const reponse = await appeler("/api/ia/commande", {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(propre ? { "x-code-acces": propre } : {}) },
+    body: "{}",
+  });
+  return reponse.status !== 401;
+}

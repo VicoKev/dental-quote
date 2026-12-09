@@ -83,7 +83,7 @@ export function creerApp(config: () => ConfigIA, serveur: OptionsServeur = {}) {
     async (c) => {
       const { fournisseurs, codeAcces } = config();
       if (codeAcces && !memeCode(c.req.header("x-code-acces") ?? "", codeAcces)) {
-        return c.json<ErreurApi>({ erreur: "code", message: "Code d'accès à l'assistant manquant ou incorrect (Réglages › Données)." }, 401);
+        return c.json<ErreurApi>({ erreur: "code", message: "Code d'accès à l'assistant manquant ou incorrect." }, 401);
       }
       if (fournisseurs.length === 0) {
         return c.json<ErreurApi>({ erreur: "non_configure", message: "L'assistant n'est pas configuré sur le serveur." }, 503);
