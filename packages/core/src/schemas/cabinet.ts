@@ -6,6 +6,15 @@ export const Praticien = z.object({
   nom: z.string().trim().min(1).max(120),
   titre: z.string().max(80).optional(),
   numeroOrdre: z.string().max(40).optional(),
+  /**
+   * Signature manuscrite (PNG transparent, recadré). Apposée uniquement sur les
+   * devis finalisés. Taille bornée : elle voyage avec le cabinet (sauvegarde, synchronisation).
+   */
+  signature: z
+    .string()
+    .startsWith("data:image/png;base64,")
+    .max(100_000)
+    .optional(),
 });
 export type Praticien = z.infer<typeof Praticien>;
 

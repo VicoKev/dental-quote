@@ -53,6 +53,9 @@ function preparer({ devis, cabinet, template }: DonneesPdf) {
     date: formaterDate(dateRef),
     validite: formaterDate(dateValidite(dateRef, devis.validiteJours)),
     praticien: praticien ? [praticien.titre, praticien.nom].filter(Boolean).join(" ") : undefined,
+    // La signature n'engage que sur un devis finalisé (numéroté) : jamais sur un brouillon diffusable.
+    signature: devis.statut === "finalise" ? praticien?.signature : undefined,
+    signatureALaFinalisation: devis.statut !== "finalise" && !!praticien?.signature,
     patient: p.nom || "—",
     detailsPatient: [p.telephone, p.age !== undefined && `${p.age} ans`].filter(Boolean).join("  ·  "),
     coordonnees: [cabinet.adresse, cabinet.telephones.join(" / "), cabinet.email].filter(Boolean) as string[],
@@ -196,7 +199,15 @@ function Signature({ c, style }: { c: Ctx; style?: Style }) {
   return (
     <View style={[{ marginTop: 28, marginLeft: "auto", width: "40%", alignItems: "center" }, style ?? {}]} wrap={false}>
       <Text style={{ color: GRIS }}>{c.praticien ?? "Le praticien"}</Text>
-      <View style={{ height: 48, width: "100%", borderBottomWidth: 0.5, borderBottomColor: GRIS, marginTop: 6 }} />
+      <View
+        style={{ height: 48, width: "100%", borderBottomWidth: 0.5, borderBottomColor: GRIS, marginTop: 6, alignItems: "center", justifyContent: "flex-end" }}
+      >
+        {c.signature ? (
+          <Image src={c.signature} style={{ height: 44, width: "100%", objectFit: "contain", marginBottom: 2 }} />
+        ) : c.signatureALaFinalisation ? (
+          <Text style={{ fontSize: 7, color: GRIS, marginBottom: 4 }}>Signature apposée à la finalisation</Text>
+        ) : null}
+      </View>
     </View>
   );
 }

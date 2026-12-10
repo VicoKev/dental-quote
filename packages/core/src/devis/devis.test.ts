@@ -63,8 +63,9 @@ describe("assurance sans nom", () => {
   });
 });
 
+const dr = (id: string, nom: string) => ({ id, titre: "Dr", nom });
+
 describe("praticien par défaut", () => {
-  const dr = (id: string, nom: string) => ({ id, titre: "Dr", nom });
 
   it("reprend le praticien quand il est seul", () => {
     expect(praticienParDefaut({ praticiens: [dr("p1", "Afi Fictif")] })).toBe("p1");
@@ -80,5 +81,21 @@ describe("praticien par défaut", () => {
   it("est enregistré sur le brouillon créé", () => {
     const d = creerDevis({ id: "d", cabinetId: "c", deviceId: "a", templateId: "t", validiteJours: 30, maintenant: "2026-01-01T00:00:00.000Z", praticienId: "p1" });
     expect(Devis.parse(d).praticienId).toBe("p1");
+  });
+});
+
+describe("instantané du cabinet à la finalisation", () => {
+  it("ne garde que le praticien du devis (pas les signatures des autres)", () => {
+    const aFinaliser = {
+      ...creerDevis({ id: "d", cabinetId: "c", deviceId: "a", templateId: "t", validiteJours: 30, maintenant: "2026-01-01T00:00:00.000Z", praticienId: "p2" }),
+      patient: { nom: "Patient Fictif" },
+      lignes: [{ id: "l1", dents: [], designation: "Détartrage", quantite: 1, prixUnitaire: 15000 }],
+    };
+    const cabinetDeux = {
+      id: "c", cabinetId: "c", updatedAt: "2026-01-01T00:00:00.000Z", nom: "Cabinet", adresse: "", telephones: [], modesPaiement: [], assurances: [], purgeJours: 90,
+      praticiens: [{ id: "p1", nom: "Un" }, { id: "p2", nom: "Deux", signature: "data:image/png;base64,AAAA" }],
+    } satisfies Cabinet;
+    const r = finaliserDevis(aFinaliser, { numero: "2026-A-0001", maintenant: "2026-01-02T00:00:00.000Z", template: template!, cabinet: cabinetDeux });
+    expect(r.ok && r.devis.fige?.cabinet.praticiens).toEqual([{ id: "p2", nom: "Deux", signature: "data:image/png;base64,AAAA" }]);
   });
 });

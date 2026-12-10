@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { db, lireAppareil } from "@/db";
 import { ChampLogo } from "@/features/cabinet/ChampLogo";
+import { ChampSignature } from "@/features/cabinet/ChampSignature";
 import { useEditionCabinet } from "@/features/cabinet/edition";
 import { genererId } from "@/lib/ids";
 import { CadreReglages, SectionReglages } from "./Cadre";
@@ -79,30 +80,38 @@ function FormulaireCabinet({ initial }: { initial: Cabinet }) {
         </div>
       </SectionReglages>
 
-      <SectionReglages titre="Praticiens" description="Choisis dans chaque devis et affichés près de la signature.">
+      <SectionReglages titre="Praticiens" description="Choisis dans chaque devis : leur nom et leur signature figurent en bas du document.">
         {c.praticiens.map((p, i) => (
-          <div key={p.id} className="grid grid-cols-[5.5rem_1fr_auto] gap-2">
-            <Input
-              aria-label={`Titre du praticien ${i + 1}`}
-              placeholder="Dr"
-              value={p.titre ?? ""}
-              onChange={(e) => maj({ praticiens: c.praticiens.map((x, j) => (j === i ? { ...x, titre: e.target.value } : x)) })}
+          <div key={p.id} className="space-y-3 border-b pb-4 last-of-type:border-b-0 last-of-type:pb-0">
+            <div className="grid grid-cols-[5.5rem_1fr_auto] gap-2">
+              <Input
+                aria-label={`Titre du praticien ${i + 1}`}
+                placeholder="Dr"
+                value={p.titre ?? ""}
+                onChange={(e) => maj({ praticiens: c.praticiens.map((x, j) => (j === i ? { ...x, titre: e.target.value } : x)) })}
+              />
+              <Input
+                aria-label={`Nom du praticien ${i + 1}`}
+                placeholder="Nom et prénom"
+                value={p.nom}
+                onChange={(e) => maj({ praticiens: c.praticiens.map((x, j) => (j === i ? { ...x, nom: e.target.value } : x)) })}
+              />
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`Retirer le praticien ${i + 1}`}
+                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                onClick={() => maj({ praticiens: c.praticiens.filter((_, j) => j !== i) })}
+              >
+                <Trash2 />
+              </Button>
+            </div>
+            <ChampSignature
+              nom={[p.titre, p.nom].filter(Boolean).join(" ")}
+              actif={p.nom.trim().length > 0}
+              signature={p.signature}
+              onChange={(signature) => maj({ praticiens: c.praticiens.map((x, j) => (j === i ? { ...x, signature } : x)) })}
             />
-            <Input
-              aria-label={`Nom du praticien ${i + 1}`}
-              placeholder="Nom et prénom"
-              value={p.nom}
-              onChange={(e) => maj({ praticiens: c.praticiens.map((x, j) => (j === i ? { ...x, nom: e.target.value } : x)) })}
-            />
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`Retirer le praticien ${i + 1}`}
-              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-              onClick={() => maj({ praticiens: c.praticiens.filter((_, j) => j !== i) })}
-            >
-              <Trash2 />
-            </Button>
           </div>
         ))}
         <Button variant="outline" onClick={() => maj({ praticiens: [...c.praticiens, { id: genererId(), nom: "", titre: "Dr" }] })}>

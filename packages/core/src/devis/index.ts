@@ -59,7 +59,11 @@ export function finaliserDevis(
       numero: p.numero,
       finaliseLe: p.maintenant,
       templateId: p.template.id,
-      fige: { template: { ...p.template }, cabinet: { ...p.cabinet } },
+      // Instantané du cabinet : seul le praticien du devis y figure (sa signature, pas celles des autres).
+      fige: {
+        template: { ...p.template },
+        cabinet: { ...p.cabinet, praticiens: p.cabinet.praticiens.filter((x) => x.id === devis.praticienId) },
+      },
     },
   };
 }
