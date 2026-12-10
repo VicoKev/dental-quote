@@ -11,7 +11,8 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-    "lint": "oxlint",
+    "lint": "oxlint && node scripts/verifier-secrets.mjs",
+    "secrets": "node scripts/verifier-secrets.mjs",
     "e2e": "pnpm --filter @dental-quote/web e2e"
   },
   "devDependencies": {
