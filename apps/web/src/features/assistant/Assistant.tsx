@@ -1,11 +1,12 @@
 import { type Cabinet, type Devis, etatPourIA } from "@dental-quote/core";
+import { Link } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import { AlertTriangle, Check, CornerDownLeft, Keyboard, KeyRound, Loader2, Mic, Sparkles, Square, Undo2, WifiOff, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { notifier } from "@/components/notifications";
-import { ecrireCodeAssistant, lireCodeAssistant, listerTemplates } from "@/db";
+import { ecrireCodeAssistant, lireCleGemini, lireCodeAssistant, listerTemplates } from "@/db";
 import { useEditeur } from "@/features/editor/store";
 import { useEnLigne } from "@/lib/useEnLigne";
 import { cn } from "@/lib/utils";
@@ -28,7 +29,8 @@ type Phase =
   | { nom: "repos" }
   | { nom: "envoi"; controleur: AbortController }
   | { nom: "resultat"; resultat: Resultat }
-  | { nom: "erreur"; message: string }
+  /** `cle` : la clé Gemini du cabinet est en cause, on renvoie vers les réglages. */
+  | { nom: "erreur"; message: string; cle?: boolean }
   /** Code d'accès refusé : on le demande sur place, puis la demande est renvoyée. */
   | { nom: "code"; enAttente: Entree };
 
@@ -62,6 +64,8 @@ export function Assistant({ devis, cabinet }: { devis: Devis; cabinet: Cabinet }
 
   const questionEnCours = phase.nom === "resultat" ? phase.resultat.question : undefined;
   const codeEnregistre = useLiveQuery(() => lireCodeAssistant(), []);
+  const cleEnregistree = useLiveQuery(() => lireCleGemini(), []);
+  const [saisirCode, setSaisirCode] = useState(false);
 
   async function envoyer(entree: Entree) {
     const { devis: d, cabinet: c, templates: t } = contexte.current;
@@ -74,6 +78,7 @@ export function Assistant({ devis, cabinet }: { devis: Devis; cabinet: Cabinet }
         etat,
         question: questionEnCours,
         code: await lireCodeAssistant(),
+        cle: await lireCleGemini(),
         signal: controleur.signal,
       });
       const preparee = preparerReponse(reponse, correspondances);
@@ -95,7 +100,11 @@ export function Assistant({ devis, cabinet }: { devis: Devis; cabinet: Cabinet }
     } catch (e) {
       if (e instanceof ErreurAssistant && e.code === "annule") return setPhase({ nom: "repos" });
       if (e instanceof ErreurAssistant && e.code === "code") return setPhase({ nom: "code", enAttente: entree });
-      setPhase({ nom: "erreur", message: e instanceof ErreurAssistant ? e.message : "Erreur inattendue de l'assistant." });
+      setPhase({
+        nom: "erreur",
+        message: e instanceof ErreurAssistant ? e.message : "Erreur inattendue de l'assistant.",
+        cle: e instanceof ErreurAssistant && e.code === "cle",
+      });
     }
   }
 
@@ -104,14 +113,19 @@ export function Assistant({ devis, cabinet }: { devis: Devis; cabinet: Cabinet }
     (message) => setPhase({ nom: "erreur", message }),
   );
 
-  if (disponibilite.statut === "chargement" || disponibilite.statut === "absent" || codeEnregistre === undefined) return null;
+  if (disponibilite.statut === "chargement" || disponibilite.statut === "absent" || codeEnregistre === undefined || cleEnregistree === undefined) {
+    return null;
+  }
 
   const horsLigne = !enLigne || disponibilite.statut === "inconnu";
   const enregistrement = micro.etat === "enregistrement";
   const occupe = phase.nom === "envoi" || micro.etat !== "inactif";
-  const simulation = disponibilite.statut === "pret" && disponibilite.simulation;
-  // Assistant protégé et aucun code sur cet appareil : on le demande avant la première dictée.
-  const demandeCode = phase.nom === "code" || (disponibilite.statut === "pret" && disponibilite.codeRequis && !codeEnregistre);
+  const pret = disponibilite.statut === "pret" ? disponibilite : null;
+  const simulation = !cleEnregistree && !!pret?.simulation;
+  // Sans clé du cabinet, l'assistant du serveur doit exister et, s'il est protégé, un code être enregistré.
+  const aActiver = !cleEnregistree && !!pret && (!pret.disponible || (pret.codeRequis && !codeEnregistre));
+  const demandeCode = phase.nom === "code" || (aActiver && saisirCode);
+  const bloque = aActiver || demandeCode;
   const peutAnnuler = phase.nom === "resultat" && !!phase.resultat.apres && phase.resultat.apres === devisCourant;
 
   function annulerModifications() {
@@ -142,7 +156,7 @@ export function Assistant({ devis, cabinet }: { devis: Devis; cabinet: Cabinet }
             </span>
           ) : null}
         </div>
-        {!enregistrement && phase.nom !== "envoi" && !demandeCode ? (
+        {!enregistrement && phase.nom !== "envoi" && !bloque ? (
           <div className="flex gap-2">
             <Button
               variant={ecrire ? "secondary" : "ghost"}
@@ -177,14 +191,37 @@ export function Assistant({ devis, cabinet }: { devis: Devis; cabinet: Cabinet }
           <FormulaireCode
             refuse={phase.nom === "code"}
             onValide={() => {
+              setSaisirCode(false);
               if (phase.nom === "code") void envoyer(phase.enAttente);
               else setPhase({ nom: "repos" });
             }}
-            onAbandon={phase.nom === "code" ? () => setPhase({ nom: "repos" }) : undefined}
+            onAbandon={() => {
+              setSaisirCode(false);
+              setPhase({ nom: "repos" });
+            }}
           />
         ) : null}
 
-        {!horsLigne && phase.nom === "repos" && !enregistrement && !demandeCode ? (
+        {!horsLigne && aActiver && !demandeCode ? (
+          <div className="mt-2 space-y-3">
+            <p className="text-muted-foreground">
+              Pour dicter vos devis, ajoutez la clé Gemini de votre cabinet. Elle est gratuite et se crée en quelques minutes avec un compte
+              Google.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Link to="/reglages/assistant" className={buttonVariants({ size: "sm" })}>
+                <KeyRound /> Ajouter une clé Gemini
+              </Link>
+              {pret?.codeRequis ? (
+                <Button size="sm" variant="ghost" onClick={() => setSaisirCode(true)}>
+                  J'ai un code d'accès
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
+        {!horsLigne && phase.nom === "repos" && !enregistrement && !bloque ? (
           <p className="mt-1 text-muted-foreground">
             Dictez les actes et leurs prix, par exemple {EXEMPLE}. Le devis se remplit tout seul.
           </p>
@@ -228,7 +265,14 @@ export function Assistant({ devis, cabinet }: { devis: Devis; cabinet: Cabinet }
         {phase.nom === "erreur" ? (
           <div role="alert" className="mt-3 flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3">
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
-            <p className="flex-1">{phase.message}</p>
+            <div className="flex-1 space-y-1">
+              <p>{phase.message}</p>
+              {phase.cle ? (
+                <Link to="/reglages/assistant" className="font-medium text-primary underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none">
+                  Ouvrir les réglages de l'assistant
+                </Link>
+              ) : null}
+            </div>
             <Button variant="ghost" size="icon" className="-m-2 size-8" aria-label="Fermer le message" onClick={() => setPhase({ nom: "repos" })}>
               <X />
             </Button>
@@ -290,7 +334,7 @@ function FormulaireCode({ refuse, onValide, onAbandon }: { refuse: boolean; onVa
   }
 
   const message = {
-    saisie: refuse ? "Le code enregistré n'est plus valable. Saisissez le nouveau code d'accès." : "L'assistant de ce cabinet est protégé. Saisissez le code d'accès qui vous a été remis : il restera sur cet appareil.",
+    saisie: refuse ? "Le code enregistré n'est plus valable. Saisissez le nouveau code d'accès." : "Saisissez le code d'accès qui vous a été remis : il restera sur cet appareil.",
     verification: "Vérification du code…",
     incorrect: "Code incorrect. Vérifiez-le auprès de la personne qui vous l'a remis.",
     erreur: "Vérification impossible pour le moment. Réessayez dans un instant.",

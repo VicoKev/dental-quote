@@ -20,8 +20,9 @@ test("assistant protégé : le code se saisit dans l'éditeur, sans passer par l
   await nouveauDevis(page);
 
   const assistant = page.getByRole("region", { name: "Assistant" });
-  await expect(assistant).toContainText("L'assistant de ce cabinet est protégé");
+  await expect(assistant).toContainText("ajoutez la clé Gemini de votre cabinet");
   await expect(assistant.getByRole("button", { name: "Dicter" })).toHaveCount(0);
+  await assistant.getByRole("button", { name: "J'ai un code d'accès" }).click();
   await page.screenshot({ path: `test-results/assistant-code-${isMobile ? "mobile" : "ordinateur"}.png` });
 
   const champ = assistant.getByLabel("Code d'accès à l'assistant");
@@ -36,8 +37,8 @@ test("assistant protégé : le code se saisit dans l'éditeur, sans passer par l
   await expect(champ).toHaveCount(0);
 
   // Le code est retenu : il reste modifiable dans les réglages.
-  await page.goto("/reglages/donnees");
-  await expect(page.getByRole("heading", { name: "Assistant IA" })).toBeVisible();
+  await page.goto("/reglages/assistant");
+  await expect(page.getByRole("heading", { name: "Code d'accès" })).toBeVisible();
   await expect(page.getByLabel("Code d'accès")).toHaveValue("1234");
 });
 
@@ -48,6 +49,7 @@ test("code changé sur le serveur : la demande est renvoyée après le nouveau c
   await ouvrirAppli(page);
   await nouveauDevis(page);
   const assistant = page.getByRole("region", { name: "Assistant" });
+  await assistant.getByRole("button", { name: "J'ai un code d'accès" }).click();
   await assistant.getByLabel("Code d'accès à l'assistant").fill("1234");
   await assistant.getByRole("button", { name: "Valider" }).click();
 

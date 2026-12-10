@@ -78,6 +78,7 @@ const CLE_APPAREIL = "appareil";
 const CLE_ACCUEIL = "accueilTermine";
 const CLE_DERNIERE_SAUVEGARDE = "derniereSauvegarde";
 const CLE_CODE_ASSISTANT = "codeAssistant";
+const CLE_GEMINI = "cleGemini";
 
 /** Code d'accès à l'assistant IA (si le serveur en exige un). Reste sur l'appareil, hors sauvegarde. */
 export async function lireCodeAssistant(): Promise<string> {
@@ -88,6 +89,20 @@ export async function ecrireCodeAssistant(code: string): Promise<void> {
   const propre = code.trim();
   if (propre) await db.meta.put({ cle: CLE_CODE_ASSISTANT, valeur: propre });
   else await db.meta.delete(CLE_CODE_ASSISTANT);
+}
+
+/**
+ * Clé Gemini du cabinet, saisie sur cet appareil : ni synchronisée, ni incluse
+ * dans les sauvegardes. Elle accompagne chaque demande à l'assistant.
+ */
+export async function lireCleGemini(): Promise<string> {
+  return ((await db.meta.get(CLE_GEMINI))?.valeur as string | undefined) ?? "";
+}
+
+export async function ecrireCleGemini(cle: string): Promise<void> {
+  const propre = cle.trim();
+  if (propre) await db.meta.put({ cle: CLE_GEMINI, valeur: propre });
+  else await db.meta.delete(CLE_GEMINI);
 }
 
 /** Vrai une fois la présentation de premier lancement terminée ou passée. */

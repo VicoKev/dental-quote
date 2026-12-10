@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 const ONGLETS = [
   { to: "/reglages", libelle: "Cabinet" },
   { to: "/reglages/modeles", libelle: "Modèles" },
+  { to: "/reglages/assistant", libelle: "Assistant" },
   { to: "/reglages/donnees", libelle: "Données" },
   { to: "/reglages/compte", libelle: "Compte" },
 ] as const;
@@ -37,14 +38,14 @@ export function CadreReglages({
           <h1 className="mr-auto text-xl font-semibold">Réglages</h1>
           {etat ? <span className="text-xs text-muted-foreground">{etat}</span> : null}
         </div>
-        <nav aria-label="Sections des réglages" className="flex gap-1 border-b">
+        <nav aria-label="Sections des réglages" className="-mx-4 flex overflow-x-auto border-b px-2 [scrollbar-width:none] sm:mx-0 sm:gap-1 sm:px-0">
           {ONGLETS.map((o) => (
             <Link
               key={o.to}
               to={o.to}
               activeOptions={{ exact: true }}
               className={cn(
-                "-mb-px border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground transition-colors",
+                "-mb-px shrink-0 border-b-2 border-transparent px-2.5 py-2 sm:px-3 text-sm font-medium text-muted-foreground transition-colors",
                 "hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                 "data-[status=active]:border-primary data-[status=active]:text-foreground",
               )}

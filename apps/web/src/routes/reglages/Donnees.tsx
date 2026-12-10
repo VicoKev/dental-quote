@@ -1,13 +1,10 @@
-import { Download, KeyRound, Upload } from "lucide-react";
+import { Download, Upload } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { db, ecrireCodeAssistant, exporterSauvegarde, importerSauvegarde, lireCodeAssistant, lireDerniereSauvegarde } from "@/db";
-import { ErreurAssistant, verifierCodeAssistant } from "@/features/assistant/client";
-import { useDisponibiliteIA } from "@/features/assistant/service";
+import { db, exporterSauvegarde, importerSauvegarde, lireDerniereSauvegarde } from "@/db";
 import { lireSession } from "@/features/sync/session";
-import { useEnLigne } from "@/lib/useEnLigne";
 import { dateRelative } from "@/lib/dates";
 import { maintenant } from "@/lib/ids";
 import { lireSauvegarde } from "@/lib/sauvegarde";
@@ -36,7 +33,6 @@ export function ReglagesDonnees() {
     >
       <SectionSauvegarde connecte={!!connecte} />
       <SectionConservation />
-      <SectionAssistant />
     </CadreReglages>
   );
 }
@@ -126,64 +122,6 @@ function SectionConservation() {
         />
         <span className="text-sm text-muted-foreground">jours sans modification (minimum 7)</span>
       </div>
-    </SectionReglages>
-  );
-}
-
-/** Utile seulement si le serveur protège l'assistant par un code (ou si un code est déjà enregistré). */
-function SectionAssistant() {
-  const disponibilite = useDisponibiliteIA(useEnLigne());
-  const enregistre = useLiveQuery(() => lireCodeAssistant(), []);
-  const [code, setCode] = useState<string | null>(null);
-  const [message, setMessage] = useState<{ type: "ok" | "erreur"; texte: string } | null>(null);
-  const valeur = code ?? enregistre ?? "";
-  const codeRequis = disponibilite.statut === "pret" && disponibilite.codeRequis;
-  if (enregistre === undefined || (!codeRequis && !enregistre)) return null;
-
-  async function verifier(e: React.FormEvent) {
-    e.preventDefault();
-    await ecrireCodeAssistant(valeur);
-    setCode(null);
-    if (!valeur.trim()) return setMessage({ type: "ok", texte: "Code retiré de cet appareil." });
-    try {
-      setMessage(
-        (await verifierCodeAssistant(valeur))
-          ? { type: "ok", texte: "Code enregistré : l'assistant est prêt." }
-          : { type: "erreur", texte: "Code incorrect." },
-      );
-    } catch (err) {
-      setMessage({ type: "erreur", texte: err instanceof ErreurAssistant ? err.message : "Vérification impossible pour le moment." });
-    }
-  }
-
-  return (
-    <SectionReglages
-      titre="Assistant IA"
-      description="L'assistant de ce cabinet est protégé par un code. Il reste enregistré sur cet appareil ; videz le champ pour le retirer."
-    >
-      <form onSubmit={verifier} className="flex max-w-md flex-wrap items-end gap-2">
-        <div className="min-w-48 flex-1 space-y-1.5">
-          <Label htmlFor="code-assistant">Code d'accès</Label>
-          <Input
-            id="code-assistant"
-            type="password"
-            autoComplete="off"
-            value={valeur}
-            onChange={(e) => {
-              setCode(e.target.value);
-              setMessage(null);
-            }}
-          />
-        </div>
-        <Button type="submit" variant="outline">
-          <KeyRound /> Enregistrer et vérifier
-        </Button>
-      </form>
-      {message ? (
-        <p role="status" className={message.type === "ok" ? "text-sm text-foreground" : "text-sm text-destructive"}>
-          {message.texte}
-        </p>
-      ) : null}
     </SectionReglages>
   );
 }

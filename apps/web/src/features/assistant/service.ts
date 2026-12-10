@@ -13,7 +13,8 @@ let enCours: Promise<DisponibiliteIA> | null = null;
 function interroger(enLigne: boolean): Promise<DisponibiliteIA> {
   if (!enLigne && !enCours) return Promise.resolve({ statut: "inconnu" });
   enCours ??= lireEtatService()
-    .then((e): DisponibiliteIA => (e.disponible ? { statut: "pret", ...e } : { statut: "absent" }))
+    // Même sans clé sur le serveur, l'assistant reste utilisable avec la clé du cabinet.
+    .then((e): DisponibiliteIA => ({ statut: "pret", ...e }))
     .catch((): DisponibiliteIA => {
       enCours = null; // on retentera plus tard (retour du réseau)
       return navigator.onLine ? { statut: "absent" } : { statut: "inconnu" };
@@ -21,7 +22,7 @@ function interroger(enLigne: boolean): Promise<DisponibiliteIA> {
   return enCours;
 }
 
-/** L'assistant est-il proposé par le serveur ? (Une seule requête par session.) */
+/** État de l'assistant côté serveur (une seule requête par session). */
 export function useDisponibiliteIA(enLigne: boolean): DisponibiliteIA {
   const [etat, setEtat] = useState<DisponibiliteIA>({ statut: "chargement" });
   useEffect(() => {

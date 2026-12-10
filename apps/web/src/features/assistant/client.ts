@@ -20,6 +20,7 @@ export type CodeErreurClient =
   | "hors_ligne"
   | "reseau"
   | "code"
+  | "cle"
   | "limite"
   | "indisponible"
   | "configuration"
@@ -67,12 +68,14 @@ export type DemandeIA = {
   /** Question posée par l'assistant au tour précédent, à laquelle cette demande répond. */
   question?: string;
   code?: string;
+  /** Clé Gemini du cabinet : prioritaire sur la clé du serveur (le code devient inutile). */
+  cle?: string;
   signal?: AbortSignal;
 };
 
-export async function interrogerAssistant({ etat, texte, audio, question, code, signal }: DemandeIA): Promise<ReponseIA> {
+export async function interrogerAssistant({ etat, texte, audio, question, code, cle, signal }: DemandeIA): Promise<ReponseIA> {
   const requete = { etat, texte: texte?.trim() || undefined, question };
-  const entetes: Record<string, string> = code ? { "x-code-acces": code } : {};
+  const entetes: Record<string, string> = cle ? { "x-cle-gemini": cle } : code ? { "x-code-acces": code } : {};
   let corps: BodyInit;
   if (audio) {
     const formulaire = new FormData();
@@ -106,4 +109,11 @@ export async function verifierCodeAssistant(code: string): Promise<boolean> {
     body: "{}",
   });
   return reponse.status !== 401;
+}
+
+/** Vérifie une clé Gemini auprès de Google, via le serveur, sans consommer de quota. */
+export async function verifierCleGemini(cle: string): Promise<boolean> {
+  const reponse = await appeler("/api/ia/cle", { method: "POST", headers: { "x-cle-gemini": cle.trim() } });
+  if (!reponse.ok) throw await lireErreur(reponse);
+  return ((await reponse.json()) as { valide: boolean }).valide;
 }
