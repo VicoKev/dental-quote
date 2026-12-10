@@ -7,7 +7,8 @@ import { serveurIA } from "./server/vite";
 
 export default defineConfig(({ mode }) => ({
   plugins: [
-    serveurIA(mode),
+    // Pas d'API sous Vitest : les tests unitaires ne doivent jamais toucher à une vraie base (DATABASE_URL).
+    ...(process.env.VITEST ? [] : [serveurIA(mode)]),
     react(),
     tailwindcss(),
     VitePWA({
