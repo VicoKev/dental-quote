@@ -4,6 +4,8 @@ import {
   type ErreurApiSync,
   type ReponseConnexion,
   LIMITE_PUSH,
+  OCTETS_MAX_ECHANGE,
+  prendreDansBudget,
   type ReponsePull,
   type ReponsePush,
   RequetePush,
@@ -36,7 +38,7 @@ export type OptionsSync = {
   maintenant?: () => Date;
 };
 
-const TAILLE_PULL = 500;
+const TAILLE_PULL = 200;
 const DUREE_INVITATION_MS = 10 * 60 * 1000;
 const ECHECS_MAX = 5;
 const BLOCAGE_MS = 15 * 60 * 1000;
@@ -301,15 +303,22 @@ export function routesSync(base: () => Promise<BaseDonnees> | undefined, options
     const depuis = Math.max(0, Number(c.req.query("since")) || 0);
     const lignes = await c
       .get("base")
-      .select({ table: enregistrements.table, donnees: enregistrements.donnees, seq: enregistrements.seq })
+      .select({
+        table: enregistrements.table,
+        donnees: enregistrements.donnees,
+        seq: enregistrements.seq,
+        octets: sql<number>`octet_length(${enregistrements.donnees}::text)`.mapWith(Number),
+      })
       .from(enregistrements)
       .where(and(eq(enregistrements.cabinetId, c.get("appareil").cabinetId), gt(enregistrements.seq, depuis)))
       .orderBy(asc(enregistrements.seq))
       .limit(TAILLE_PULL);
+    // Page bornée en taille : la réponse doit rester sous la limite de Vercel (4,5 Mo).
+    const page = prendreDansBudget(lignes, OCTETS_MAX_ECHANGE, (l) => l.octets);
     return c.json<ReponsePull>({
-      changements: lignes.map((l) => ({ table: l.table as TableSync, record: l.donnees }) satisfies Changement),
-      curseur: lignes.at(-1)?.seq ?? depuis,
-      encore: lignes.length === TAILLE_PULL,
+      changements: page.map((l) => ({ table: l.table as TableSync, record: l.donnees }) satisfies Changement),
+      curseur: page.at(-1)?.seq ?? depuis,
+      encore: page.length < lignes.length || lignes.length === TAILLE_PULL,
     });
   });
 

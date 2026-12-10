@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { creerHorloge, formaterHlc, hlcDe, hlcDepuisDate, lireHlc, noeudDe, verifierEnregistrement } from ".";
+import { creerHorloge, formaterHlc, hlcDe, hlcDepuisDate, lireHlc, noeudDe, prendreDansBudget, verifierEnregistrement } from ".";
 
 describe("horloge hybride", () => {
   it("produit des horodatages strictement croissants, même dans la même milliseconde", () => {
@@ -50,5 +50,16 @@ describe("vérification des enregistrements synchronisés", () => {
       validiteJours: 30, couleur: "#000000", positionLogo: "gauche" };
     expect(verifierEnregistrement("templates", t)).toMatch(/hlc/);
     expect(verifierEnregistrement("templates", { ...t, hlc: "h" })).toBeUndefined();
+  });
+});
+
+describe("échanges bornés en taille", () => {
+  it("prend les premiers éléments qui tiennent dans le budget", () => {
+    expect(prendreDansBudget([3, 3, 3, 3], 7, (n) => n)).toEqual([3, 3]);
+    expect(prendreDansBudget([], 7, (n: number) => n)).toEqual([]);
+  });
+
+  it("prend toujours au moins un élément, même trop lourd (sinon la synchronisation bloquerait)", () => {
+    expect(prendreDansBudget([50, 1], 10, (n) => n)).toEqual([50]);
   });
 });

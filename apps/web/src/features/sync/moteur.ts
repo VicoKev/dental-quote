@@ -2,6 +2,8 @@ import {
   type Changement,
   hlcDe,
   LIMITE_PUSH,
+  OCTETS_MAX_ECHANGE,
+  prendreDansBudget,
   noeudDe,
   type ReponsePull,
   type ReponsePush,
@@ -37,16 +39,15 @@ const tables = (): Record<TableSync, Table<Enregistrement, string>> => ({
 /* ------------------------------------------------------------------ */
 
 /** Modifications faites sur cet appareil et pas encore envoyées, de la plus ancienne à la plus récente. */
-async function aEnvoyer(deviceId: string, envoye: string): Promise<Changement[]> {
+async function aEnvoyer(deviceId: string, envoye: string): Promise<{ changements: Changement[]; reste: boolean }> {
   const lot: (Changement & { hlc: string })[] = [];
   for (const [table, t] of Object.entries(tables()) as [TableSync, Table<Enregistrement, string>][]) {
     const recents = await t.where("hlc").above(envoye).toArray();
     for (const r of recents) if (r.hlc && noeudDe(r.hlc) === deviceId) lot.push({ table, record: r, hlc: r.hlc });
   }
-  return lot
-    .toSorted((a, b) => (a.hlc < b.hlc ? -1 : 1))
-    .slice(0, LIMITE_PUSH)
-    .map(({ table, record }) => ({ table, record }));
+  const tries = lot.toSorted((a, b) => (a.hlc < b.hlc ? -1 : 1));
+  const pris = prendreDansBudget(tries.slice(0, LIMITE_PUSH), OCTETS_MAX_ECHANGE, (c) => JSON.stringify(c.record).length);
+  return { changements: pris.map(({ table, record }) => ({ table, record })), reste: pris.length < tries.length };
 }
 
 async function envoyer(session: Session, etat: EtatSync): Promise<EtatSync> {
@@ -54,7 +55,7 @@ async function envoyer(session: Session, etat: EtatSync): Promise<EtatSync> {
   if (!appareil) return etat;
   let courant = etat;
   for (;;) {
-    const changements = await aEnvoyer(appareil.deviceId, courant.envoye);
+    const { changements, reste } = await aEnvoyer(appareil.deviceId, courant.envoye);
     const compteurs = JSON.stringify(appareil.compteurs);
     const compteursAJour = compteurs !== courant.compteursEnvoyes;
     if (changements.length === 0 && !compteursAJour) return courant;
@@ -68,7 +69,7 @@ async function envoyer(session: Session, etat: EtatSync): Promise<EtatSync> {
     const dernier = changements.at(-1)?.record.hlc;
     courant = { ...courant, envoye: typeof dernier === "string" ? dernier : courant.envoye, compteursEnvoyes: compteurs };
     await ecrireEtatSync(courant);
-    if (changements.length < LIMITE_PUSH) return courant;
+    if (!reste) return courant;
   }
 }
 

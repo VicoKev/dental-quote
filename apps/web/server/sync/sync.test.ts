@@ -159,6 +159,33 @@ describe("synchronisation", () => {
     expect(suivant.changements).toEqual([]);
   });
 
+  it("découpe la réception en pages bornées en taille (devis finalisés lourds)", async () => {
+    const a = await inscrire();
+    const [modele] = modelesInitiaux({ cabinetId: CABINET, maintenant: "2026-12-08T10:00:00.000Z", genererId: () => "t1" });
+    // Cabinet figé avec un logo d'environ 1,4 Mo : trois devis dépassent le budget d'un échange (3 Mo).
+    const cabinet = {
+      id: CABINET, cabinetId: CABINET, updatedAt: "2026-12-08T10:00:00.000Z", nom: "Cabinet Fictif", adresse: "", telephones: [],
+      praticiens: [], modesPaiement: [], assurances: [], purgeJours: 90, logo: `data:image/png;base64,${"A".repeat(1_400_000)}`,
+    };
+    for (const [i, id] of ["d1", "d2", "d3"].entries()) {
+      const record = { ...devis(id, formaterHlc(1000 + i, 0, "A")), fige: { template: modele, cabinet } };
+      expect(await (await json("/sync/push", { changements: [{ table: "devis", record }] }, a.jeton)).json()).toEqual({ acceptes: 1, refuses: [] });
+    }
+
+    const recus: string[] = [];
+    let curseur = 0;
+    for (let page = 0; page < 5; page++) {
+      const r = await get(`/sync/pull?since=${curseur}`, a.jeton);
+      const texte = await r.text();
+      expect(texte.length).toBeLessThan(4_000_000);
+      const p: ReponsePull = JSON.parse(texte);
+      recus.push(...p.changements.map((c) => String(c.record.id)));
+      curseur = p.curseur;
+      if (!p.encore) break;
+    }
+    expect(recus).toEqual(["d1", "d2", "d3"]);
+  });
+
   it("garde la modification la plus récente (HLC), quel que soit l'ordre d'arrivée", async () => {
     const a = await inscrire();
     await json("/sync/push", { changements: [{ table: "devis", record: devis("d1", formaterHlc(2000, 0, "B"), "Récent") }] }, a.jeton);

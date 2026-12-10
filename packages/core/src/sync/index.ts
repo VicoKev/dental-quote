@@ -21,6 +21,29 @@ export type Changement = z.infer<typeof Changement>;
 
 export const LIMITE_PUSH = 200;
 
+/**
+ * Taille maximale d'un échange (envoi ou page reçue), en octets de JSON. Un devis
+ * finalisé embarque le cabinet figé (logo, signature) : compter les enregistrements
+ * ne suffit pas. Sous la limite du serveur (4 Mo) et de Vercel (4,5 Mo).
+ */
+export const OCTETS_MAX_ECHANGE = 3_000_000;
+
+/**
+ * Prend les premiers éléments tant que leur poids cumulé tient dans le budget
+ * (toujours au moins un, pour ne jamais bloquer sur un élément lourd).
+ */
+export function prendreDansBudget<T>(elements: readonly T[], budget: number, poids: (e: T) => number): T[] {
+  const pris: T[] = [];
+  let total = 0;
+  for (const e of elements) {
+    const p = poids(e);
+    if (pris.length > 0 && total + p > budget) break;
+    pris.push(e);
+    total += p;
+  }
+  return pris;
+}
+
 export const RequetePush = z.object({
   changements: z.array(Changement).max(LIMITE_PUSH),
   /** Compteurs de numérotation de l'appareil (par année) : remontés pour ne jamais réutiliser un numéro. */
