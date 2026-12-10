@@ -1,8 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { interdireFenetresNatives, nouveauDevis, ouvrirAppli } from "./outils";
 
-// Clé fictive : Google n'est jamais appelé, l'API est interceptée.
-const CLE = "AIzaCleFictivePourLesTests_0123456789ab";
+// Valeur factice, volontairement sans le format des vraies clés Google (aucune alerte des scanners
+// de secrets). Google n'est jamais appelé : l'API est interceptée.
+const CLE = "cle-factice-pour-les-tests-e2e";
 
 /** Serveur sans clé d'IA : seule la clé du cabinet rend l'assistant utilisable. */
 async function serveurSansCle(page: Page, commande: Parameters<Page["route"]>[1]) {
@@ -47,12 +48,12 @@ test("clé du cabinet : de l'éditeur aux réglages, puis dictée avec la clé",
   await expect(page.getByRole("link", { name: /Google AI Studio/ })).toHaveAttribute("href", "https://aistudio.google.com/apikey");
   await page.screenshot({ path: `test-results/reglages-assistant-${isMobile ? "mobile" : "ordinateur"}.png`, fullPage: true });
 
-  await page.getByLabel("Clé Gemini", { exact: true }).fill("AIzaMauvaiseCleFictive_000000000000000");
+  await page.getByLabel("Clé Gemini", { exact: true }).fill("cle-factice-refusee-par-google");
   await page.getByRole("button", { name: "Vérifier et enregistrer" }).click();
   await expect(page.getByText("Google refuse cette clé")).toBeVisible();
 
   await enregistrerCle(page);
-  await expect(page.getByLabel("Clé masquée")).toHaveText("AIzaCl••••••89ab");
+  await expect(page.getByLabel("Clé masquée")).toHaveText("cle-fa••••••-e2e");
   await expect(page.locator("body")).not.toContainText(CLE);
   await page.screenshot({ path: `test-results/reglages-assistant-cle-${isMobile ? "mobile" : "ordinateur"}.png` });
 

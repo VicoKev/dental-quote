@@ -112,7 +112,8 @@ describe("configuration", () => {
   });
 });
 
-const CLE = "AIzaCleDeTestFictive_0123456789abcdefgh";
+// Valeur factice, volontairement sans le format des vraies clés Google (aucune alerte des scanners de secrets).
+const CLE = "cle-factice-pour-les-tests-unitaires";
 const reponseGemini = (actions: unknown[]) =>
   Response.json({
     candidates: [{ content: { parts: [{ text: JSON.stringify({ transcription: "t", message: "m", actions }) }] } }],
