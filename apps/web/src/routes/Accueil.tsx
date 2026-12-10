@@ -2,7 +2,7 @@ import { calculerTotaux, formaterMontant } from "@dental-quote/core";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
 import { IndicateurSync } from "@/features/sync/IndicateurSync";
-import { ArrowRight, Building2, DatabaseBackup, FilePlus2, Search, Settings, Trash2 } from "lucide-react";
+import { ArrowRight, Building2, CircleHelp, DatabaseBackup, FilePlus2, Search, Settings, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { BadgeHorsLigne } from "@/components/BadgeHorsLigne";
 import { Button } from "@/components/ui/button";
@@ -88,6 +88,14 @@ export function Accueil() {
           </p>
         </div>
         <IndicateurSync />
+        <Link
+          to="/guide"
+          aria-label="Guide de l'application"
+          title="Guide de l'application"
+          className="inline-flex size-10 items-center justify-center rounded-md hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <CircleHelp className="size-4" />
+        </Link>
         <Link
           to="/reglages"
           className="inline-flex h-10 items-center gap-2 rounded-md px-3 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"

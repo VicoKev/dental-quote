@@ -2,87 +2,26 @@ import { NOM_CABINET_PAR_DEFAUT } from "@/lib/cabinet";
 import type { Cabinet, Template } from "@dental-quote/core";
 import { useNavigate } from "@tanstack/react-router";
 import { useLiveQuery } from "dexie-react-hooks";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Calculator,
-  FileText,
-  LayoutTemplate,
-  PenLine,
-  Printer,
-  ShieldCheck,
-  WifiOff,
-} from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChampPastilles } from "@/components/ui/champ-pastilles";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
 import { definirTemplateParDefaut, listerTemplates, terminerAccueil } from "@/db";
 import { ChampLogo } from "@/features/cabinet/ChampLogo";
 import { useEditionCabinet } from "@/features/cabinet/edition";
 import { MESSAGE_REVOCATION } from "@/features/sync/compte";
 import { GalerieModeles } from "@/features/modeles/GalerieModeles";
-import { cabinetDeDemonstration } from "@/features/modeles/demonstration";
 import { useMiniature } from "@/features/modeles/useMiniature";
+import { ImageDevis, Presentation } from "@/features/presentation/Presentation";
 import { Champ, EtatSauvegarde, useCabinetCourant } from "./reglages/Cabinet";
 
 type Etape = "presentation" | "cabinet" | "praticien" | "modele";
 const ETAPES_CONFIG: Etape[] = ["cabinet", "praticien", "modele"];
 
-const ETAPES_USAGE = [
-  { icone: PenLine, titre: "Saisissez", texte: "Le patient, puis chaque acte : dents, désignation, prix." },
-  { icone: Calculator, titre: "Vérifiez", texte: "Total, remise, part de l'assurance et montant en lettres sont calculés. L'aperçu suit chaque frappe." },
-  { icone: Printer, titre: "Remettez", texte: "Finalisez : le devis est numéroté. Imprimez-le ou téléchargez le PDF pour l'envoyer." },
-];
-
-const ATOUTS = [
-  { icone: WifiOff, titre: "Sans Internet", texte: "Tout fonctionne hors connexion, au cabinet comme en déplacement." },
-  { icone: LayoutTemplate, titre: "Modèles professionnels", texte: "Quatre mises en page, à vos couleurs et avec votre logo." },
-  { icone: FileText, titre: "Conforme aux usages", texte: "Numérotation, validité, « Arrêté le présent devis à la somme de… »." },
-  { icone: ShieldCheck, titre: "Vos données chez vous", texte: "Les devis restent sur l'appareil. Un compte, facultatif, les partage entre les appareils du cabinet." },
-];
-
 function Miniature({ template, cabinet, className }: { template: Template; cabinet: Cabinet; className?: string }) {
   return <ImageDevis image={useMiniature(template, cabinet)} className={className} />;
-}
-
-/**
- * Page de devis d'exemple. « recadre » : seul le haut de la page (en-tête, patient,
- * premiers actes), en fondu vers le bas : assez pour montrer le résultat sans pousser
- * les boutons hors de l'écran sur mobile. Taille fixe : rien ne saute au chargement.
- */
-function ImageDevis({ image, recadre = false, className }: { image: string | undefined; recadre?: boolean; className?: string }) {
-  return (
-    <div
-      className={cn(
-        "overflow-hidden rounded-lg border bg-white shadow-xl",
-        recadre ? "h-56 rounded-b-none border-b-0 shadow-none [mask-image:linear-gradient(to_bottom,black_55%,transparent)]" : "aspect-[210/297]",
-        className,
-      )}
-    >
-      {image ? (
-        <img src={image} alt="Exemple de devis produit par l'application" className={recadre ? "w-full" : "size-full object-cover object-top"} />
-      ) : (
-        <div className="size-full animate-pulse bg-muted" />
-      )}
-    </div>
-  );
-}
-
-/** Vrai tant que l'élément est (au moins en partie) à l'écran. */
-function useVisible<T extends Element>() {
-  const ref = useRef<T>(null);
-  const [visible, setVisible] = useState(true);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const obs = new IntersectionObserver(([entree]) => setVisible(!!entree?.isIntersecting));
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-  return [ref, visible] as const;
 }
 
 export function Bienvenue() {
@@ -108,6 +47,7 @@ export function Bienvenue() {
   if (etape === "presentation") {
     return (
       <Presentation
+        mode="accueil"
         revoque={revoque}
         template={parDefaut}
         onConfigurer={() => setEtape("cabinet")}
@@ -169,122 +109,6 @@ export function Bienvenue() {
       <div className="sticky bottom-0 mt-auto flex justify-end gap-2 border-t bg-background/90 py-4 backdrop-blur">
         <Button size="lg" onClick={suivant}>
           {n === ETAPES_CONFIG.length - 1 ? "Terminer" : "Continuer"} <ArrowRight />
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function Presentation({
-  revoque,
-  template,
-  onConfigurer,
-  onEssayer,
-  onRejoindre,
-}: {
-  revoque: boolean;
-  template: Template | undefined;
-  onConfigurer: () => void;
-  onEssayer: () => void;
-  onRejoindre: () => void;
-}) {
-  // Cabinet fictif : la présentation ne montre jamais les données ni le logo de l'utilisateur.
-  const image = useMiniature(template, cabinetDeDemonstration(template?.couleur ?? ""));
-  const [refActions, actionsVisibles] = useVisible<HTMLDivElement>();
-
-  return (
-    <div className="min-h-full bg-gradient-to-b from-secondary/60 to-background pb-24 lg:pb-0">
-      {revoque ? (
-        <p role="alert" className="border-b bg-card px-4 py-3 text-center text-sm">
-          Cet appareil a été retiré du cabinet : ses données ont été effacées. Pour l'utiliser à nouveau, rejoignez le cabinet avec un code d'invitation.
-        </p>
-      ) : null}
-      <div className="mx-auto max-w-5xl px-4 pt-8 pb-10 sm:px-6 sm:py-16">
-        <div className="grid items-center gap-10 lg:grid-cols-[1fr_20rem]">
-          <div>
-            <p className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-primary sm:mb-4">
-              <img src="/icon.svg" alt="" className="size-6" /> Dental Quote
-            </p>
-            <h1 className="text-[1.75rem] leading-tight font-semibold text-balance sm:text-4xl">Des devis dentaires nets et bien chiffrés, en une minute.</h1>
-            <p className="mt-3 max-w-xl text-muted-foreground text-pretty sm:mt-4 sm:text-lg">
-              Saisissez les actes : l'application calcule tout et met en page un devis professionnel, prêt à imprimer ou à envoyer en PDF.
-            </p>
-
-            {template ? <ImageDevis image={image} recadre className="mx-auto mt-6 max-w-sm lg:hidden" /> : null}
-
-            <div ref={refActions} className="mt-4 flex flex-col gap-2 sm:flex-row sm:gap-3 lg:mt-8">
-              <Button size="lg" onClick={onConfigurer}>
-                Configurer mon cabinet <ArrowRight />
-              </Button>
-              <Button size="lg" variant="ghost" onClick={onEssayer}>
-                Essayer tout de suite
-              </Button>
-            </div>
-            <p className="mt-3 text-center text-sm text-muted-foreground sm:text-left">3 étapes, environ 2 minutes. Tout reste modifiable.</p>
-            <p className="mt-6 rounded-lg border bg-card/70 px-4 py-3 text-sm sm:mt-4 sm:border-0 sm:bg-transparent sm:p-0">
-              Votre cabinet utilise déjà l'application sur un autre appareil ?{" "}
-              <button
-                type="button"
-                className="font-medium text-primary underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
-                onClick={onRejoindre}
-              >
-                Rejoindre le cabinet
-              </button>
-            </p>
-          </div>
-          {template ? <ImageDevis image={image} className="hidden w-full rotate-2 lg:block" /> : null}
-        </div>
-
-        <section aria-labelledby="comment" className="mt-12 sm:mt-16">
-          <h2 id="comment" className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-            Comment ça marche
-          </h2>
-          <ol className="mt-4 grid gap-3 sm:grid-cols-3 sm:gap-4">
-            {ETAPES_USAGE.map(({ icone: Icone, titre, texte }, i) => (
-              <li key={titre} className="flex gap-4 rounded-xl border bg-card p-4 sm:block sm:p-5">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <Icone className="size-4" />
-                </span>
-                <div>
-                  <h3 className="font-semibold sm:mt-3">
-                    <span className="text-muted-foreground tabular-nums">{i + 1}.</span> {titre}
-                  </h3>
-                  <p className="mt-1 text-sm text-muted-foreground">{texte}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section aria-labelledby="atouts" className="mt-12">
-          <h2 id="atouts" className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-            Pensé pour le cabinet
-          </h2>
-          <ul className="mt-4 grid gap-x-8 gap-y-5 sm:grid-cols-2">
-            {ATOUTS.map(({ icone: Icone, titre, texte }) => (
-              <li key={titre} className="flex gap-3">
-                <Icone className="mt-0.5 size-5 shrink-0 text-primary" />
-                <div>
-                  <h3 className="font-medium">{titre}</h3>
-                  <p className="text-sm text-muted-foreground">{texte}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
-
-      {/* Mobile : l'action principale reste à portée de pouce une fois les boutons du haut dépassés. */}
-      <div
-        inert={actionsVisibles}
-        aria-hidden={actionsVisibles}
-        className={cn(
-          "fixed inset-x-0 bottom-0 z-10 border-t bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur transition-transform duration-200 motion-reduce:transition-none lg:hidden",
-          actionsVisibles ? "translate-y-full" : "translate-y-0",
-        )}
-      >
-        <Button size="lg" className="w-full" onClick={onConfigurer}>
-          Configurer mon cabinet <ArrowRight />
         </Button>
       </div>
     </div>

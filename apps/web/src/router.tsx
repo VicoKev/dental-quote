@@ -5,6 +5,7 @@ import { accueilTermine } from "./db";
 import { Accueil } from "./routes/Accueil";
 import { Bienvenue } from "./routes/Bienvenue";
 import { Editeur } from "./routes/Editeur";
+import { Guide } from "./routes/Guide";
 import { ReglagesCabinet } from "./routes/reglages/Cabinet";
 import { ReglagesCompte } from "./routes/reglages/Compte";
 import { ReglagesDonnees } from "./routes/reglages/Donnees";
@@ -38,6 +39,7 @@ const bienvenue = createRoute({
   },
   component: Bienvenue,
 });
+const guide = createRoute({ getParentRoute: () => racine, path: "/guide", component: Guide });
 const reglages = createRoute({ getParentRoute: () => racine, path: "/reglages", component: ReglagesCabinet });
 const reglagesModeles = createRoute({ getParentRoute: () => racine, path: "/reglages/modeles", component: ReglagesModeles });
 const reglagesDonnees = createRoute({ getParentRoute: () => racine, path: "/reglages/donnees", component: ReglagesDonnees });
@@ -52,7 +54,7 @@ const editeur = createRoute({
 });
 
 export const router = createRouter({
-  routeTree: racine.addChildren([accueil, bienvenue, reglages, reglagesModeles, reglagesDonnees, reglagesCompte, editeur]),
+  routeTree: racine.addChildren([accueil, bienvenue, guide, reglages, reglagesModeles, reglagesDonnees, reglagesCompte, editeur]),
 });
 
 declare module "@tanstack/react-router" {

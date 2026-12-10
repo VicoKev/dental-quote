@@ -102,3 +102,26 @@ test("mobile : aperçu du devis avant les boutons, action principale toujours à
   await barre.click();
   await expect(page.getByText("Étape 1 sur 3")).toBeVisible();
 });
+
+test("guide : la présentation se rouvre depuis l'accueil, sans relancer la configuration", async ({ page, isMobile }) => {
+  interdireFenetresNatives(page);
+  await ouvrirAppli(page);
+  await page.getByRole("link", { name: "Guide de l'application" }).click();
+  await expect(page).toHaveURL(/\/guide$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Des devis dentaires");
+  await expect(page.getByRole("heading", { name: "L'assistant vocal" })).toBeVisible();
+  // Pas d'actions de premier lancement dans le guide.
+  await expect(page.getByRole("button", { name: "Configurer mon cabinet" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Rejoindre le cabinet" })).toHaveCount(0);
+
+  const question = page.getByText("Puis-je modifier un devis finalisé ?");
+  await question.click();
+  await expect(page.getByText(/dupliquez-le/)).toBeVisible();
+  await page.screenshot({ path: `test-results/guide-${isMobile ? "mobile" : "ordinateur"}.png`, fullPage: true });
+
+  await page.getByRole("button", { name: "Retour aux devis" }).first().click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/guide");
+  await page.getByRole("button", { name: "Nouveau devis" }).first().click();
+  await expect(page).toHaveURL(/\/devis\//);
+});
