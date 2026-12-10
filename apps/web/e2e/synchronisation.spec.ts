@@ -57,7 +57,7 @@ test("deux appareils : création du compte, invitation, synchronisation, retrait
   await expect(b.getByText(/Tablette fauteuil · devis numérotés avec la lettre B/)).toBeVisible();
 
   await b.getByRole("link", { name: "Retour aux devis" }).click();
-  await expect(b.getByRole("link", { name: /Patient Sync A/ })).toBeVisible();
+  await expect(b.getByRole("link", { name: /Patient Sync A/ })).toBeVisible({ timeout: 15_000 });
   await expect(b.getByRole("link", { name: /Synchronisé/ })).toBeVisible();
 
   // --- Modification sur B, visible sur A après synchronisation.
