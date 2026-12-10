@@ -1,5 +1,6 @@
 import { type Cabinet, DENTS_DE_LAIT, DENTS_PERMANENTES, type Devis } from "@dental-quote/core";
 import { ArrowDown, ArrowUp, Percent, Plus, ShieldCheck, StickyNote, Trash2, X } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChoixSegmente } from "@/components/ui/choix-segmente";
@@ -167,7 +168,15 @@ export function FormulaireManuel({ devis, cabinet }: { devis: Devis; cabinet: Ca
               ))}
             </select>
           </div>
-        ) : null}
+        ) : (
+          // Sans praticien enregistré, la signature du devis reste anonyme : on le signale au bon endroit.
+          <p className="text-sm text-muted-foreground">
+            Aucun praticien renseigné : la signature du devis restera sans nom.{" "}
+            <Link to="/reglages" className="font-medium text-primary underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none">
+              Ajouter un praticien
+            </Link>
+          </p>
+        )}
       </Section>
 
       <Section

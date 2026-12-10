@@ -88,3 +88,22 @@ test.describe("hors ligne", () => {
     await context.setOffline(false);
   });
 });
+
+test("praticien : signalé s'il manque, choisi d'office s'il est seul", async ({ page }) => {
+  interdireFenetresNatives(page);
+  await ouvrirAppli(page);
+  await nouveauDevis(page);
+  await expect(page.getByText("Aucun praticien renseigné")).toBeVisible();
+  await page.getByRole("link", { name: "Ajouter un praticien" }).click();
+  await expect(page).toHaveURL(/\/reglages$/);
+
+  await page.getByRole("button", { name: "Ajouter un praticien" }).click();
+  await page.getByLabel("Nom du praticien 1").fill("Afi Fictif");
+  await expect(page.getByText("Enregistré")).toBeVisible();
+
+  await page.goto("/");
+  await nouveauDevis(page);
+  await expect(page.getByLabel("Praticien")).toHaveValue(/.+/);
+  await expect(page.getByLabel("Praticien").locator("option:checked")).toHaveText("Dr Afi Fictif");
+  await expect(page.getByText("Aucun praticien renseigné")).toHaveCount(0);
+});

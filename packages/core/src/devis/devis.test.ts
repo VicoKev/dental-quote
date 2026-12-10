@@ -3,7 +3,7 @@ import { Devis } from "../schemas/devis";
 import { modelesInitiaux } from "../modeles";
 import type { Cabinet } from "../schemas/cabinet";
 import { Action, ActionIA } from "../schemas/actions";
-import { creerDevis, dupliquerDevis, finaliserDevis, verifierFinalisable } from ".";
+import { creerDevis, dupliquerDevis, finaliserDevis, praticienParDefaut, verifierFinalisable } from ".";
 
 const maintenant = "2026-12-07T10:00:00.000Z";
 const [template] = modelesInitiaux({ cabinetId: "c1", maintenant, genererId: () => "t1" });
@@ -60,5 +60,25 @@ describe("assurance sans nom", () => {
   it("est refusée quand elle vient de l'IA", () => {
     expect(ActionIA.safeParse({ type: "definir_assurance", assurance: { nom: " ", taux: 80 } }).success).toBe(false);
     expect(Action.safeParse({ type: "definir_assurance", assurance: { nom: "", taux: 80 } }).success).toBe(true);
+  });
+});
+
+describe("praticien par défaut", () => {
+  const dr = (id: string, nom: string) => ({ id, titre: "Dr", nom });
+
+  it("reprend le praticien quand il est seul", () => {
+    expect(praticienParDefaut({ praticiens: [dr("p1", "Afi Fictif")] })).toBe("p1");
+    // Une ligne laissée vide ne compte pas.
+    expect(praticienParDefaut({ praticiens: [dr("p1", "Afi Fictif"), dr("p2", " ")] })).toBe("p1");
+  });
+
+  it("ne choisit pas à la place du cabinet s'il y en a plusieurs ou aucun", () => {
+    expect(praticienParDefaut({ praticiens: [dr("p1", "A"), dr("p2", "B")] })).toBeUndefined();
+    expect(praticienParDefaut({ praticiens: [] })).toBeUndefined();
+  });
+
+  it("est enregistré sur le brouillon créé", () => {
+    const d = creerDevis({ id: "d", cabinetId: "c", deviceId: "a", templateId: "t", validiteJours: 30, maintenant: "2026-01-01T00:00:00.000Z", praticienId: "p1" });
+    expect(Devis.parse(d).praticienId).toBe("p1");
   });
 });

@@ -9,6 +9,7 @@ export function creerDevis(p: {
   templateId: string;
   validiteJours: number;
   maintenant: string;
+  praticienId?: string;
 }): Devis {
   return {
     id: p.id,
@@ -21,7 +22,14 @@ export function creerDevis(p: {
     validiteJours: p.validiteJours,
     patient: { nom: "" },
     lignes: [],
+    ...(p.praticienId ? { praticienId: p.praticienId } : {}),
   };
+}
+
+/** Praticien proposé par défaut : le seul du cabinet, s'il n'y en a qu'un (cas du praticien seul). */
+export function praticienParDefaut(cabinet: Pick<Cabinet, "praticiens">): string | undefined {
+  const nommes = cabinet.praticiens.filter((p) => p.nom.trim());
+  return nommes.length === 1 ? nommes[0]!.id : undefined;
 }
 
 /** Liste les problèmes qui empêchent de finaliser le devis (vide = finalisable). */

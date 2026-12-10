@@ -2,6 +2,7 @@ import {
   type Cabinet,
   type Devis,
   creerDevis,
+  praticienParDefaut,
   DISPOSITIONS,
   formaterNumero,
   modelesInitiaux,
@@ -167,9 +168,11 @@ export async function creerBrouillon(): Promise<string> {
   if (!appareil) throw new Error("Appareil non initialisé");
   const template = await templateParDefaut(appareil.cabinetId);
   if (!template) throw new Error("Aucun modèle disponible");
+  const cabinet = await db.cabinets.get(appareil.cabinetId);
   const devis = creerDevis({
     id: genererId(),
     cabinetId: appareil.cabinetId,
+    praticienId: cabinet ? praticienParDefaut(cabinet) : undefined,
     deviceId: appareil.deviceId,
     templateId: template.id,
     validiteJours: template.validiteJours,
