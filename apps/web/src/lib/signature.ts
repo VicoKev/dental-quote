@@ -4,8 +4,10 @@
  * et de taille bornée, pour un rendu net sur le PDF et un poids raisonnable.
  */
 
-export const LARGEUR_MAX_SIGNATURE = 600;
-export const HAUTEUR_MAX_SIGNATURE = 220;
+/** Taille maximale de l'image produite : une signature est allongée, un cachet plutôt carré. */
+export type FormatEncre = { largeur: number; hauteur: number; nom: "signature" | "cachet" };
+export const FORMAT_SIGNATURE: FormatEncre = { largeur: 600, hauteur: 220, nom: "signature" };
+export const FORMAT_CACHET: FormatEncre = { largeur: 420, hauteur: 420, nom: "cachet" };
 const MARGE_PX = 8;
 
 export class ErreurSignature extends Error {
@@ -101,13 +103,13 @@ export function detourerEncre(rgba: Uint8ClampedArray): number {
 }
 
 /** Recadre un canvas sur son encre, le réduit si besoin et l'exporte en PNG (null : rien de tracé). */
-export function exporterSignature(source: HTMLCanvasElement): string | null {
+export function exporterSignature(source: HTMLCanvasElement, format: FormatEncre = FORMAT_SIGNATURE): string | null {
   const ctx = source.getContext("2d");
   if (!ctx) return null;
   const { data } = ctx.getImageData(0, 0, source.width, source.height);
   const boite = boiteEncre(data, source.width, source.height);
   if (!boite) return null;
-  const echelle = Math.min(1, (LARGEUR_MAX_SIGNATURE - 2 * MARGE_PX) / boite.largeur, (HAUTEUR_MAX_SIGNATURE - 2 * MARGE_PX) / boite.hauteur);
+  const echelle = Math.min(1, (format.largeur - 2 * MARGE_PX) / boite.largeur, (format.hauteur - 2 * MARGE_PX) / boite.hauteur);
   const sortie = document.createElement("canvas");
   sortie.width = Math.max(1, Math.round(boite.largeur * echelle) + 2 * MARGE_PX);
   sortie.height = Math.max(1, Math.round(boite.hauteur * echelle) + 2 * MARGE_PX);
@@ -118,8 +120,12 @@ export function exporterSignature(source: HTMLCanvasElement): string | null {
   return sortie.toDataURL("image/png");
 }
 
-/** Photo ou scan d'une signature → PNG transparent prêt pour le devis. */
-export async function signatureDepuisImage(fichier: File): Promise<string> {
+/**
+ * Photo ou scan d'une signature ou d'un cachet → PNG transparent prêt pour le devis.
+ * L'encre garde sa couleur (cachet bleu ou violet, signature noire…).
+ */
+export async function signatureDepuisImage(fichier: File, format: FormatEncre = FORMAT_SIGNATURE): Promise<string> {
+  const absente = `Aucun${format.nom === "cachet" ? " cachet détecté" : "e signature détectée"}. Photographiez-l${format.nom === "cachet" ? "e" : "a"} sur une feuille blanche, bien éclairée.`;
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(fichier);
@@ -138,12 +144,12 @@ export async function signatureDepuisImage(fichier: File): Promise<string> {
 
   const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const part = detourerEncre(image.data);
-  // Trop d'« encre » : ce n'est pas une signature sur fond clair (photo sombre, papier coloré…).
-  if (part < 0.0005) throw new ErreurSignature("Aucune signature détectée. Photographiez-la sur une feuille blanche, bien éclairée.");
-  if (part > 0.35) throw new ErreurSignature("Le fond est trop sombre ou chargé. Photographiez la signature sur une feuille blanche, bien éclairée.");
+  // Trop d'« encre » : ce n'est pas une encre sur fond clair (photo sombre, papier coloré…).
+  if (part < 0.0005) throw new ErreurSignature(absente);
+  if (part > 0.45) throw new ErreurSignature(`Le fond est trop sombre ou chargé. Photographiez l${format.nom === "cachet" ? "e cachet" : "a signature"} sur une feuille blanche, bien éclairée.`);
   ctx.putImageData(image, 0, 0);
 
-  const png = exporterSignature(canvas);
-  if (!png) throw new ErreurSignature("Aucune signature détectée. Photographiez-la sur une feuille blanche, bien éclairée.");
+  const png = exporterSignature(canvas, format);
+  if (!png) throw new ErreurSignature(absente);
   return png;
 }

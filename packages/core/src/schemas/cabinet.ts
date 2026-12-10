@@ -28,6 +28,8 @@ export type AssuranceCabinet = z.infer<typeof AssuranceCabinet>;
 export const Cabinet = Base.extend({
   nom: z.string().trim().min(1).max(120),
   logo: z.string().optional(),
+  /** Cachet du cabinet (PNG transparent), apposé avec la signature sur les devis finalisés. */
+  cachet: z.string().startsWith("data:image/png;base64,").max(150_000).optional(),
   adresse: z.string().max(300),
   telephones: z.array(z.string().max(30)).max(5),
   email: z.string().max(120).optional(),

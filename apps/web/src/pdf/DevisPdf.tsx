@@ -55,7 +55,18 @@ function preparer({ devis, cabinet, template }: DonneesPdf) {
     praticien: praticien ? [praticien.titre, praticien.nom].filter(Boolean).join(" ") : undefined,
     // La signature n'engage que sur un devis finalisé (numéroté) : jamais sur un brouillon diffusable.
     signature: devis.statut === "finalise" ? praticien?.signature : undefined,
-    signatureALaFinalisation: devis.statut !== "finalise" && !!praticien?.signature,
+    cachet: devis.statut === "finalise" ? cabinet.cachet : undefined,
+    /** Brouillon : ce qui sera apposé à la finalisation (rien n'est imprimé avant). */
+    aLaFinalisation:
+      devis.statut === "finalise"
+        ? undefined
+        : praticien?.signature && cabinet.cachet
+          ? "Signature et cachet apposés à la finalisation"
+          : praticien?.signature
+            ? "Signature apposée à la finalisation"
+            : cabinet.cachet
+              ? "Cachet apposé à la finalisation"
+              : undefined,
     patient: p.nom || "—",
     detailsPatient: [p.telephone, p.age !== undefined && `${p.age} ans`].filter(Boolean).join("  ·  "),
     coordonnees: [cabinet.adresse, cabinet.telephones.join(" / "), cabinet.email].filter(Boolean) as string[],
@@ -202,10 +213,14 @@ function Signature({ c, style }: { c: Ctx; style?: Style }) {
       <View
         style={{ height: 48, width: "100%", borderBottomWidth: 0.5, borderBottomColor: GRIS, marginTop: 6, alignItems: "center", justifyContent: "flex-end" }}
       >
+        {/* Cachet légèrement incliné, à cheval sur la zone de signature, comme un tampon réel. */}
+        {c.cachet ? (
+          <Image src={c.cachet} style={{ position: "absolute", left: 0, bottom: -12, width: 64, height: 64, objectFit: "contain", transform: "rotate(-8deg)", opacity: 0.9 }} />
+        ) : null}
         {c.signature ? (
           <Image src={c.signature} style={{ height: 44, width: "100%", objectFit: "contain", marginBottom: 2 }} />
-        ) : c.signatureALaFinalisation ? (
-          <Text style={{ fontSize: 7, color: GRIS, marginBottom: 4 }}>Signature apposée à la finalisation</Text>
+        ) : c.aLaFinalisation ? (
+          <Text style={{ fontSize: 7, color: GRIS, marginBottom: 4 }}>{c.aLaFinalisation}</Text>
         ) : null}
       </View>
     </View>

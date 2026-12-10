@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { db, lireAppareil } from "@/db";
+import { ChampCachet } from "@/features/cabinet/ChampCachet";
 import { ChampLogo } from "@/features/cabinet/ChampLogo";
 import { ChampSignature } from "@/features/cabinet/ChampSignature";
 import { useEditionCabinet } from "@/features/cabinet/edition";
@@ -117,6 +118,10 @@ function FormulaireCabinet({ initial }: { initial: Cabinet }) {
         <Button variant="outline" onClick={() => maj({ praticiens: [...c.praticiens, { id: genererId(), nom: "", titre: "Dr" }] })}>
           <Plus /> Ajouter un praticien
         </Button>
+      </SectionReglages>
+
+      <SectionReglages titre="Cachet du cabinet" description="Le tampon du cabinet, apposé avec la signature du praticien.">
+        <ChampCachet cachet={c.cachet} onChange={(cachet) => maj({ cachet })} />
       </SectionReglages>
 
       <SectionReglages titre="Paiement" description="Repris dans la section « Conditions de paiement » des devis.">

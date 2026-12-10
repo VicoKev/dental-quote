@@ -76,7 +76,7 @@ test("signer à l'écran : tracé, enregistrement, conservé après rechargement
 
 test("importer la photo d'une signature : fond retiré, photo inutilisable refusée", async ({ page }) => {
   await page.getByLabel("Nom du praticien 1").fill("Afi Fictif");
-  const champ = page.locator('input[type="file"][accept*="webp"]').last();
+  const champ = page.getByLabel("Importer une photo", { exact: true });
 
   await champ.setInputFiles({ name: "noir.png", mimeType: "image/png", buffer: await photo(page, "#202020", false) });
   await expect(page.getByText(/Aucune signature détectée|fond est trop sombre/)).toBeVisible();
@@ -96,4 +96,52 @@ test("importer la photo d'une signature : fond retiré, photo inutilisable refus
     return ctx.getImageData(0, 0, 1, 1).data[3] === 0;
   });
   expect(coinTransparent).toBe(true);
+});
+
+test("cachet du cabinet : photo d'un tampon bleu, fond retiré, couleur conservée", async ({ page }) => {
+  const base64 = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 900;
+    c.height = 700;
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = "#f6f4ef";
+    ctx.fillRect(0, 0, 900, 700);
+    ctx.strokeStyle = "#2f3e9e";
+    ctx.fillStyle = "#2f3e9e";
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(450, 350, 200, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(450, 350, 165, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.font = "bold 44px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("CABINET", 450, 340);
+    ctx.fillText("FICTIF", 450, 395);
+    return c.toDataURL("image/png").split(",")[1]!;
+  });
+  const champ = page.getByText("Importer une photo du cachet").locator("input");
+  await champ.setInputFiles({ name: "cachet.png", mimeType: "image/png", buffer: Buffer.from(base64, "base64") });
+  const cachet = page.getByRole("img", { name: "Cachet du cabinet" });
+  await expect(cachet).toBeVisible();
+  await expect(page.getByText("Enregistré")).toBeVisible();
+  // Encre bleue gardée, fond transparent.
+  const pixels = await cachet.evaluate(async (img: HTMLImageElement) => {
+    await img.decode();
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    const ctx = c.getContext("2d")!;
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    let bleus = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3]! > 200 && d[i + 2]! > d[i]! + 60) bleus++;
+    return { coin: d[3], bleus };
+  });
+  expect(pixels.coin).toBe(0);
+  expect(pixels.bleus).toBeGreaterThan(500);
+  await page.reload();
+  await expect(cachet).toBeVisible();
 });
