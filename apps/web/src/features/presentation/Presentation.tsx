@@ -46,7 +46,7 @@ const QUESTIONS = [
   },
   {
     q: "Que fait l'assistant de ce que je dicte ?",
-    r: "Votre dictée et le contenu du devis en cours (patient, actes, prix) sont envoyés à un service d'intelligence artificielle (Google Gemini, ou Groq en secours) pour être interprétés. Ni la signature ni le cachet ne sont envoyés. L'assistant est facultatif : tout se saisit aussi à la main.",
+    r: "Votre dictée et le contenu du devis en cours (patient, actes, prix) sont envoyés à Gemini, l'intelligence artificielle de Google, avec la clé de votre cabinet (Réglages › Assistant) pour être interprétés. Ni la signature ni le cachet ne sont envoyés. Avec l'offre gratuite de Google, ces données peuvent servir à améliorer ses services : activez la facturation pour l'éviter. L'assistant est facultatif : tout se saisit aussi à la main.",
   },
   {
     q: "Puis-je modifier un devis finalisé ?",
