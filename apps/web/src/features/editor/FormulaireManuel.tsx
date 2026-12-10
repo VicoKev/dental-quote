@@ -90,7 +90,16 @@ function ChampDents({ dents, onChange, id }: { dents: number[]; onChange: (d: nu
   );
 }
 
-export function FormulaireManuel({ devis, cabinet }: { devis: Devis; cabinet: Cabinet }) {
+export function FormulaireManuel({
+  devis,
+  cabinet,
+  modele,
+}: {
+  devis: Devis;
+  cabinet: Cabinet;
+  /** Modèle en cours, rappelé dans les options sur mobile (le bouton de l'en-tête n'y a pas la place). */
+  modele?: { nom: string; couleur: string; onChanger: () => void };
+}) {
   const dispatch = useEditeur((s) => s.dispatch);
   const surbrillance = useEditeur((s) => s.surbrillance);
   const designations = useDesignations();
@@ -168,7 +177,7 @@ export function FormulaireManuel({ devis, cabinet }: { devis: Devis; cabinet: Ca
               ))}
             </select>
           </div>
-        ) : (
+        ) : lecture ? null : (
           // Sans praticien enregistré, la signature du devis reste anonyme : on le signale au bon endroit.
           <p className="text-sm text-muted-foreground">
             Aucun praticien renseigné : la signature du devis restera sans nom.{" "}
@@ -468,6 +477,17 @@ export function FormulaireManuel({ devis, cabinet }: { devis: Devis; cabinet: Ca
               onChange={(e) => dispatch({ type: "definir_notes", notes: e.target.value }, "notes")}
             />
           </BlocOption>
+        ) : null}
+
+        {modele && !lecture ? (
+          <div className="flex items-center gap-2 text-sm md:hidden">
+            <span className="text-muted-foreground">Modèle</span>
+            <Button variant="outline" size="sm" onClick={modele.onChanger} aria-label={`Modèle : ${modele.nom}. Changer de modèle`}>
+              <span className="size-2.5 rounded-full" style={{ backgroundColor: modele.couleur }} aria-hidden />
+              {modele.nom}
+              <span className="text-primary">Changer</span>
+            </Button>
+          </div>
         ) : null}
 
         <div className="flex items-center gap-2 text-sm">

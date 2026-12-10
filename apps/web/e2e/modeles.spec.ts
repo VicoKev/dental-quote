@@ -2,14 +2,42 @@ import { expect, test } from "@playwright/test";
 import { nouveauDevis, ouvrirAppli, ouvrirChoixModele, remplir } from "./outils";
 
 test("changer le modèle d'un devis depuis l'éditeur", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Sur mobile, le choix se fait dans la bande au-dessus de l'aperçu (test suivant)");
   await ouvrirAppli(page);
   await nouveauDevis(page);
-  const fenetre = await ouvrirChoixModele(page, isMobile);
+  const fenetre = await ouvrirChoixModele(page);
   await expect(fenetre.locator("img")).toHaveCount(4, { timeout: 30_000 });
-  await page.screenshot({ path: `test-results/choix-modele-${isMobile ? "mobile" : "ordinateur"}.png` });
+  await page.screenshot({ path: "test-results/choix-modele-ordinateur.png" });
   await fenetre.getByRole("button", { name: /^Épurée/ }).click();
   await expect(fenetre).toBeHidden();
-  if (!isMobile) await expect(page.getByRole("button", { name: "Modèle : Épurée" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Modèle : Épurée" })).toBeVisible();
+});
+
+test("mobile : le modèle se choisit au-dessus de l'aperçu, depuis les options ou le menu", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Disposition propre au mobile");
+  await ouvrirAppli(page);
+  await nouveauDevis(page);
+  await remplir(page, "Patient Fictif", [["Détartrage", "15000"]]);
+
+  // Rappel visible dans les options du formulaire.
+  await page.getByRole("button", { name: /^Modèle : Classique/ }).click();
+  const bande = page.getByRole("group", { name: "Modèle du devis" });
+  await expect(bande).toBeInViewport();
+  await expect(bande.locator("img")).toHaveCount(4, { timeout: 30_000 });
+  await expect(bande.getByRole("button", { name: /Classique/ })).toHaveAttribute("aria-pressed", "true");
+  await page.screenshot({ path: "test-results/choix-modele-mobile.png" });
+
+  // Un toucher suffit : l'aperçu du vrai devis suit, et l'annulation revient en arrière.
+  await bande.getByRole("button", { name: /Moderne/ }).click();
+  await expect(bande.getByRole("button", { name: /Moderne/ })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Annuler la dernière modification" }).click();
+  await expect(bande.getByRole("button", { name: /Classique/ })).toHaveAttribute("aria-pressed", "true");
+
+  // Même destination depuis le menu « ⋯ ».
+  await page.getByRole("radio", { name: "Édition" }).click();
+  await page.getByRole("button", { name: "Plus d'actions" }).click();
+  await page.getByRole("menuitem", { name: "Changer de modèle" }).click();
+  await expect(bande).toBeInViewport();
 });
 
 test("prévisualiser un modèle en grand", async ({ page, isMobile }) => {
@@ -37,7 +65,7 @@ test("chaque mise en page produit un aperçu", async ({ page, isMobile }) => {
     ["Détartrage", "25000"],
   ]);
   for (const nom of ["Moderne", "Épurée", "Compacte", "Classique"]) {
-    const fenetre = await ouvrirChoixModele(page, false);
+    const fenetre = await ouvrirChoixModele(page);
     await fenetre.getByRole("button", { name: new RegExp(`^${nom}`) }).click();
     await expect(fenetre).toBeHidden();
     // L'aperçu attend 150 ms avant de se régénérer.

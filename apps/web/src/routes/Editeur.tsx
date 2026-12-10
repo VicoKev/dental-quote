@@ -19,7 +19,7 @@ import {
   Trash2,
   Undo2,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BadgeHorsLigne } from "@/components/BadgeHorsLigne";
 import { confirmer } from "@/components/confirmation";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,7 @@ import { ElementMenu, Menu, SeparateurMenu } from "@/components/ui/menu";
 import { db, lireAppareil, listerTemplates, prochainNumero, reserverNumero } from "@/db";
 import { FormulaireManuel } from "@/features/editor/FormulaireManuel";
 import { sauvegarderMaintenant, useEditeur } from "@/features/editor/store";
+import { BandeModeles } from "@/features/modeles/BandeModeles";
 import { GalerieModeles } from "@/features/modeles/GalerieModeles";
 import { ApercuPdf } from "@/features/preview/ApercuPdf";
 import { imprimerPdf, partageDisponible, partagerPdf, telechargerPdf } from "@/features/preview/exporter";
@@ -62,6 +63,7 @@ export function Editeur({ devisId }: { devisId: string }) {
   const [occupe, setOccupe] = useState(false);
   const [choixModele, setChoixModele] = useState(false);
   const [succes, setSucces] = useState(false);
+  const bandeModeles = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let actif = true;
@@ -95,6 +97,16 @@ export function Editeur({ devisId }: { devisId: string }) {
 
   const d = donnees.devis;
   const finalise = d.statut === "finalise";
+
+  function choisirModele(t: { id: string }) {
+    if (t.id !== donnees?.template.id) useEditeur.getState().dispatch({ type: "changer_template", templateId: t.id });
+  }
+
+  /** Mobile : le choix du modèle vit au-dessus de l'aperçu, où l'on juge le rendu. */
+  function allerAuxModeles() {
+    setVueMobile("apercu");
+    requestAnimationFrame(() => bandeModeles.current?.scrollIntoView({ block: "start" }));
+  }
   const totaux = calculerTotaux(d);
 
   async function finaliser() {
@@ -201,7 +213,7 @@ export function Editeur({ devisId }: { devisId: string }) {
               <FileCheck2 /> Finaliser
             </Button>
             <Menu libelle="Plus d'actions" declencheur={<Ellipsis />}>
-              <ElementMenu className="md:hidden" icone={<LayoutTemplate />} onSelect={() => setChoixModele(true)}>
+              <ElementMenu className="md:hidden" icone={<LayoutTemplate />} onSelect={allerAuxModeles}>
                 Changer de modèle
               </ElementMenu>
               {peutPartager ? (
@@ -273,11 +285,20 @@ export function Editeur({ devisId }: { devisId: string }) {
       <div className="grid min-h-0 flex-1 lg:grid-cols-2">
         <div className={cn("min-h-0 overflow-y-auto border-r", vueMobile === "apercu" && "hidden lg:block")}>
           <div className="mx-auto max-w-2xl p-4 pb-8 sm:p-6">
-            <FormulaireManuel devis={d} cabinet={donnees.cabinet} />
+            <FormulaireManuel
+              devis={d}
+              cabinet={donnees.cabinet}
+              modele={{ nom: donnees.template.nom, couleur: donnees.template.couleur, onChanger: allerAuxModeles }}
+            />
           </div>
         </div>
         <div className={cn("min-h-0 overflow-y-auto bg-muted p-4", vueMobile === "edition" && "hidden lg:block")}>
           <div className="mx-auto max-w-[680px]">
+            {!finalise ? (
+              <div ref={bandeModeles} className="mb-4 scroll-mt-4 lg:hidden">
+                <BandeModeles templates={templates} cabinet={donnees.cabinet} choisiId={donnees.template.id} onChoisir={choisirModele} />
+              </div>
+            ) : null}
             <ApercuPdf donnees={donnees} />
           </div>
         </div>
@@ -339,7 +360,7 @@ export function Editeur({ devisId }: { devisId: string }) {
             cabinet={donnees.cabinet}
             choisiId={donnees.template.id}
             onChoisir={(t) => {
-              if (t.id !== donnees.template.id) useEditeur.getState().dispatch({ type: "changer_template", templateId: t.id });
+              choisirModele(t);
               setChoixModele(false);
             }}
           />

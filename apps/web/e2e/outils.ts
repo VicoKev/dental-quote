@@ -26,14 +26,9 @@ export async function remplir(page: Page, patient: string, actes: [string, strin
   }
 }
 
-/** Ouvre le choix du modèle de ce devis (bouton sur grand écran, menu « ⋯ » sur mobile). */
-export async function ouvrirChoixModele(page: Page, isMobile: boolean) {
-  if (isMobile) {
-    await page.getByRole("button", { name: "Plus d'actions" }).click();
-    await page.getByRole("menuitem", { name: "Changer de modèle" }).click();
-  } else {
-    await page.getByRole("button", { name: /^Modèle : / }).click();
-  }
+/** Ouvre la fenêtre de choix du modèle (grand écran : bouton « Modèle » de l'en-tête). */
+export async function ouvrirChoixModele(page: Page) {
+  await page.getByRole("button", { name: /^Modèle : / }).click();
   const fenetre = page.getByRole("dialog", { name: "Modèle de ce devis" });
   await expect(fenetre).toBeVisible();
   return fenetre;
