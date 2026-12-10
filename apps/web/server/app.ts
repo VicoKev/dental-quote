@@ -2,9 +2,10 @@ import { ActionIA, type ActionRejetee, EtatDevisIA } from "@dental-quote/core";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
+import { creerCacheFournisseurs, ENTETE_CLE, formatCleValide, verifierCleGemini } from "./clePersonnelle";
 import type { ConfigIA } from "./config";
 import { ErreurFournisseur, justifieBascule } from "./erreurs";
-import type { AudioIA, SortieIA } from "./fournisseurs/types";
+import type { AudioIA, Fetch, FournisseurIA, SortieIA } from "./fournisseurs/types";
 import type { BaseDonnees } from "./sync/base";
 import { type OptionsSync, purgerServeur, routesSync } from "./sync/routes";
 
@@ -14,6 +15,8 @@ export type OptionsServeur = {
   /** Secret des tâches planifiées Vercel (en-tête Authorization: Bearer …). */
   secretCron?: string;
   sync?: OptionsSync;
+  /** Appels vers Google avec la clé d'un cabinet (remplacé dans les tests). */
+  fetchGemini?: Fetch;
 };
 
 /** 30 s de WAV mono 16 kHz ≈ 1 Mo : marge confortable, sous la limite de Vercel (4,5 Mo). */
@@ -41,6 +44,9 @@ const MESSAGES: Record<string, string> = {
   limite: "L'assistant a atteint sa limite d'utilisation pour le moment. Réessayez dans une minute, ou saisissez à la main.",
   indisponible: "Le service d'IA ne répond pas. Réessayez dans un instant, ou saisissez à la main.",
   configuration: "L'assistant est mal configuré sur le serveur (clé ou modèle). La saisie manuelle reste disponible.",
+  cle_limite:
+    "Le quota gratuit de votre clé Gemini est atteint pour le moment (environ 60 dictées par jour). Réessayez plus tard, ou saisissez à la main.",
+  cle_refusee: "Google refuse la clé Gemini enregistrée sur cet appareil. Vérifiez-la dans Réglages › Assistant.",
   reponse_invalide: "La réponse de l'IA était inexploitable. Reformulez la consigne, ou saisissez à la main.",
   audio_illisible: "Aucune parole n'a été reconnue. Parlez plus près du micro et réessayez.",
 };
@@ -52,6 +58,7 @@ const MESSAGES: Record<string, string> = {
 export function creerApp(config: () => ConfigIA, serveur: OptionsServeur = {}) {
   const app = new Hono();
   const base = serveur.base ?? (() => undefined);
+  const fournisseurPersonnel = creerCacheFournisseurs(serveur.fetchGemini);
 
   app.route("/api", routesSync(base, serveur.sync));
 
@@ -74,6 +81,17 @@ export function creerApp(config: () => ConfigIA, serveur: OptionsServeur = {}) {
     });
   });
 
+  /** Vérifie une clé Gemini avant de l'enregistrer sur l'appareil (sans consommer de quota). */
+  app.post("/api/ia/cle", async (c) => {
+    const cle = c.req.header(ENTETE_CLE)?.trim() ?? "";
+    if (!formatCleValide(cle)) return c.json({ valide: false });
+    const verification = await verifierCleGemini(cle, serveur.fetchGemini);
+    if (verification === "indisponible") {
+      return c.json<ErreurApi>({ erreur: "indisponible", message: "Google ne répond pas. Réessayez dans un instant." }, 503);
+    }
+    return c.json({ valide: verification === "valide" });
+  });
+
   app.post(
     "/api/ia/commande",
     bodyLimit({
@@ -81,9 +99,18 @@ export function creerApp(config: () => ConfigIA, serveur: OptionsServeur = {}) {
       onError: (c) => c.json<ErreurApi>({ erreur: "trop_lourd", message: "Enregistrement trop long (30 secondes au maximum)." }, 413),
     }),
     async (c) => {
-      const { fournisseurs, codeAcces } = config();
-      if (codeAcces && !memeCode(c.req.header("x-code-acces") ?? "", codeAcces)) {
-        return c.json<ErreurApi>({ erreur: "code", message: "Code d'accès à l'assistant manquant ou incorrect." }, 401);
+      // Clé du cabinet : son propre quota, sans code d'accès ni repli sur la clé du serveur.
+      const cle = c.req.header(ENTETE_CLE)?.trim();
+      let fournisseurs: FournisseurIA[];
+      if (cle) {
+        if (!formatCleValide(cle)) return c.json<ErreurApi>({ erreur: "cle", message: MESSAGES.cle_refusee! }, 403);
+        fournisseurs = [fournisseurPersonnel(cle)];
+      } else {
+        const { fournisseurs: duServeur, codeAcces } = config();
+        if (codeAcces && !memeCode(c.req.header("x-code-acces") ?? "", codeAcces)) {
+          return c.json<ErreurApi>({ erreur: "code", message: "Code d'accès à l'assistant manquant ou incorrect." }, 401);
+        }
+        fournisseurs = duServeur;
       }
       if (fournisseurs.length === 0) {
         return c.json<ErreurApi>({ erreur: "non_configure", message: "L'assistant n'est pas configuré sur le serveur." }, 503);
@@ -147,6 +174,10 @@ export function creerApp(config: () => ConfigIA, serveur: OptionsServeur = {}) {
         }
       }
       const code = derniere?.code ?? "indisponible";
+      if (cle && code === "configuration" && [400, 401, 403].includes(derniere?.statut ?? 0)) {
+        return c.json<ErreurApi>({ erreur: "cle", message: MESSAGES.cle_refusee! }, 403);
+      }
+      if (cle && code === "limite") return c.json<ErreurApi>({ erreur: "limite", message: MESSAGES.cle_limite! }, 429);
       const statut = code === "limite" ? 429 : code === "audio_illisible" ? 422 : code === "reponse_invalide" ? 502 : 503;
       return c.json<ErreurApi>({ erreur: code, message: MESSAGES[code] ?? MESSAGES.indisponible! }, statut);
     },

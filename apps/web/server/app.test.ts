@@ -111,3 +111,60 @@ describe("configuration", () => {
     expect(c.avertissements[0]).toContain("GROQ_MODELE");
   });
 });
+
+const CLE = "AIzaCleDeTestFictive_0123456789abcdefgh";
+const reponseGemini = (actions: unknown[]) =>
+  Response.json({
+    candidates: [{ content: { parts: [{ text: JSON.stringify({ transcription: "t", message: "m", actions }) }] } }],
+  });
+const cleRefusee = async () => Response.json({ error: { status: "INVALID_ARGUMENT", message: "API key not valid" } }, { status: 400 });
+const verifier = (fetchGemini: () => Promise<Response>, cle = CLE) =>
+  creerApp(() => ({ fournisseurs: [], avertissements: [] }), { fetchGemini }).request("/api/ia/cle", {
+    method: "POST",
+    headers: { "x-cle-gemini": cle },
+  });
+
+describe("clé Gemini du cabinet", () => {
+
+  it("utilise la clé reçue, sans code d'accès ni clé du serveur", async () => {
+    const serveur = fournisseur("gemini", ok([]));
+    const fetchGemini = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) =>
+      reponseGemini([{ type: "ajouter_ligne", designation: "Extraction", prixUnitaire: 25000 }]),
+    );
+    const app = creerApp(() => ({ fournisseurs: [serveur], codeAcces: "secret", avertissements: [] }), { fetchGemini });
+    const r = await requete(app, { texte: "Extraction 25000", etat }, { "x-cle-gemini": CLE });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ actions: [{ designation: "Extraction" }] });
+    expect(serveur.interpreter).not.toHaveBeenCalled();
+    expect(new Headers(fetchGemini.mock.calls[0]?.[1]?.headers).get("x-goog-api-key")).toBe(CLE);
+  });
+
+  it("fonctionne même si le serveur n'a aucune clé", async () => {
+    const app = creerApp(() => ({ fournisseurs: [], avertissements: [] }), { fetchGemini: async () => reponseGemini([]) });
+    expect((await requete(app, { texte: "x", etat }, { "x-cle-gemini": CLE })).status).toBe(200);
+  });
+
+  it("signale une clé refusée par Google sans la recopier", async () => {
+    const app = creerApp(() => ({ fournisseurs: [], avertissements: [] }), { fetchGemini: cleRefusee });
+    const r = await requete(app, { texte: "x", etat }, { "x-cle-gemini": CLE });
+    expect(r.status).toBe(403);
+    const corps = await r.text();
+    expect(JSON.parse(corps)).toMatchObject({ erreur: "cle" });
+    expect(corps).not.toContain(CLE);
+  });
+
+  it("refuse une clé au format impossible avant tout appel", async () => {
+    const fetchGemini = vi.fn();
+    const app = creerApp(() => ({ fournisseurs: [], avertissements: [] }), { fetchGemini });
+    const r = await requete(app, { texte: "x", etat }, { "x-cle-gemini": "pas une clé" });
+    expect(r.status).toBe(403);
+    expect(fetchGemini).not.toHaveBeenCalled();
+  });
+
+  it("vérifie une clé auprès de Google", async () => {
+    expect(await (await verifier(async () => Response.json({ models: [] }))).json()).toEqual({ valide: true });
+    expect(await (await verifier(async () => new Response("", { status: 400 }))).json()).toEqual({ valide: false });
+    expect((await verifier(async () => new Response("", { status: 503 }))).status).toBe(503);
+    expect(await (await verifier(async () => Response.json({}), "court")).json()).toEqual({ valide: false });
+  });
+});
